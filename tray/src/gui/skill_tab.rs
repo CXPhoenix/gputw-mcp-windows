@@ -5,7 +5,9 @@ use crate::gui::dialogs::ok_cancel;
 use crate::gui::form::{run_modal, Controls, Form, Rect};
 use crate::gui::{busy, list};
 use crate::skill::bundle::Bundle;
-use crate::skill::engine::{CopyResult, ProjectReport, ProjectStatus, SkillError, SkillService};
+use crate::skill::engine::{
+    BulkUpdate, CopyResult, ProjectReport, ProjectStatus, SkillError, SkillService,
+};
 use crate::skill::layout::{labels, Agent};
 use crate::skill::plan::Force;
 use crate::text::{fill, t};
@@ -198,7 +200,7 @@ impl SkillTab {
         let row = self.selected(ui);
         ui.enable(INSTALL, ready);
         ui.enable(UPDATE_ALL, ready && !self.rows.is_empty());
-        ui.enable(UPDATE, ready && row.is_some_and(|row| !row.newer));
+        ui.enable(UPDATE, ready && can_update(row));
         ui.enable(PIN, ready && row.is_some());
         ui.enable(OPEN, row.is_some());
         let text = t();
@@ -273,38 +275,9 @@ impl SkillTab {
     }
 
     fn update_all(&self, ui: &Controls, service: &SkillService) {
-        let text = t();
         let outcome = busy(ui.window, || service.update_all(&Force::Nothing));
-        let mut message = fill(
-            text.skill_updated_all_notice,
-            &[
-                ("count", &outcome.updated.len().to_string()),
-                ("skipped", &outcome.skipped.len().to_string()),
-            ],
-        );
-        for path in &outcome.newer {
-            message.push('\n');
-            message.push_str(&fill(
-                text.skill_skipped_newer_notice,
-                &[("path", &path.display().to_string())],
-            ));
-        }
-        for (path, error) in &outcome.failed {
-            message.push('\n');
-            message.push_str(&fill(
-                text.skill_failed_notice,
-                &[
-                    ("path", &path.display().to_string()),
-                    ("error", &error.to_string()),
-                ],
-            ));
-        }
-        let reports: Vec<&ProjectReport> = outcome.updated.iter().collect();
-        notify(
-            ui,
-            &with_kept(message, &reports),
-            !outcome.failed.is_empty(),
-        );
+        let (message, warning) = update_all_message(&outcome);
+        notify(ui, &message, warning);
     }
 
     fn toggle_pin(&self, ui: &Controls, service: &SkillService) {
@@ -333,6 +306,42 @@ impl SkillTab {
             )
         };
     }
+}
+
+/// Update is refused for a project with a copy from a newer package; going back is CLI-only.
+fn can_update(row: Option<&Row>) -> bool {
+    row.is_some_and(|row| !row.newer)
+}
+
+/// The "Update all" summary, and whether it is a warning: only failures are.
+fn update_all_message(outcome: &BulkUpdate) -> (String, bool) {
+    let text = t();
+    let mut message = fill(
+        text.skill_updated_all_notice,
+        &[
+            ("count", &outcome.updated.len().to_string()),
+            ("skipped", &outcome.skipped.len().to_string()),
+        ],
+    );
+    for path in &outcome.newer {
+        message.push('\n');
+        message.push_str(&fill(
+            text.skill_skipped_newer_notice,
+            &[("path", &path.display().to_string())],
+        ));
+    }
+    for (path, error) in &outcome.failed {
+        message.push('\n');
+        message.push_str(&fill(
+            text.skill_failed_notice,
+            &[
+                ("path", &path.display().to_string()),
+                ("error", &error.to_string()),
+            ],
+        ));
+    }
+    let reports: Vec<&ProjectReport> = outcome.updated.iter().collect();
+    (with_kept(message, &reports), !outcome.failed.is_empty())
 }
 
 /// Appends the kept files of every report, each with its project folder.
@@ -482,8 +491,8 @@ fn choose_agents(owner: HWND) -> Option<Vec<Agent>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{installed_message, with_kept};
-    use crate::skill::engine::{CopyReport, CopyResult, ProjectReport};
+    use super::{can_update, installed_message, update_all_message, with_kept, Row};
+    use crate::skill::engine::{BulkUpdate, CopyReport, CopyResult, ProjectReport, SkillError};
     use crate::skill::layout::{Agent, CopyKind};
     use crate::skill::plan::{Action, Step};
     use crate::text::{fill, t};
@@ -543,5 +552,45 @@ mod tests {
             installed_message(&report),
             fill(t().skill_installed_notice, &[("version", "1.4.0"), path[0]])
         );
+    }
+
+    #[test]
+    fn newer_projects_cannot_be_updated_and_are_skipped_without_a_warning() {
+        let row = |newer| Row {
+            path: PathBuf::from(r"C:\work\demo"),
+            pinned: false,
+            newer,
+            cells: vec![],
+        };
+        assert!(can_update(Some(&row(false))));
+        assert!(!can_update(Some(&row(true))));
+        assert!(!can_update(None));
+
+        let text = t();
+        let mut outcome = BulkUpdate {
+            updated: vec![],
+            failed: vec![],
+            skipped: vec![PathBuf::from(r"C:\work\pinned")],
+            newer: vec![PathBuf::from(r"C:\work\demo")],
+        };
+        let counts = fill(
+            text.skill_updated_all_notice,
+            &[("count", "0"), ("skipped", "1")],
+        );
+        let newer = fill(
+            text.skill_skipped_newer_notice,
+            &[("path", r"C:\work\demo")],
+        );
+        assert_eq!(
+            update_all_message(&outcome),
+            (format!("{counts}\n{newer}"), false)
+        );
+        let missing = PathBuf::from(r"C:\work\gone");
+        outcome
+            .failed
+            .push((missing.clone(), SkillError::Missing(missing)));
+        let (message, warning) = update_all_message(&outcome);
+        assert!(warning);
+        assert!(message.starts_with(&format!("{counts}\n{newer}\n")));
     }
 }

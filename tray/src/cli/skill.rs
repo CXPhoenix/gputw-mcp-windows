@@ -573,6 +573,7 @@ mod tests {
         assert_eq!(all.exit, Exit::Success, "{}", all.stderr);
         assert_eq!(all.json["projects"].as_array().unwrap().len(), 0);
         assert_eq!(all.json["newer"][0], status.json["projects"][0]["project"]);
+        assert_eq!(all.json["skipped"].as_array().unwrap().len(), 0);
         assert_eq!(
             harness
                 .run(&["skill", "update", "--all", "--downgrade"])

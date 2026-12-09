@@ -265,6 +265,15 @@ impl SkillService<'_> {
     /// before any write.
     pub fn install(&self, project: &Path, agents: &[Agent]) -> Result<ProjectReport, SkillError> {
         let root = open(project)?;
+        // An older copy beside one from a newer package would hold back the whole project, so
+        // an older package installs nothing there, for any agent.
+        for kind in CopyKind::ALL {
+            if let Some(marker) = find_marker(&root, kind)? {
+                if newer(&marker.version, &self.bundle.version) {
+                    return Err(SkillError::Newer(root.path().to_path_buf()));
+                }
+            }
+        }
         let mut existing = Vec::new();
         for kind in copies_for(agents) {
             let marker = find_marker(&root, kind)?;
@@ -407,8 +416,16 @@ impl SkillService<'_> {
                 // Keep the old version so the copy still shows as updatable; finished steps
                 // record their new hash, the rest keep the old one.
                 if let Some(old) = &prepared.marker {
+                    let files = if newer(&old.version, &self.bundle.version) {
+                        // An interrupted downgrade keeps the newer package's hashes: the
+                        // files already taken back show as changed under the newer package
+                        // instead of as up to date, and another --downgrade still finishes.
+                        old.files.clone()
+                    } else {
+                        partial(&old.files, &prepared.steps, stopped.done)
+                    };
                     let marker = Marker {
-                        files: partial(&old.files, &prepared.steps, stopped.done),
+                        files,
                         ..old.clone()
                     };
                     write_marker(&root, prepared.kind, &marker)?;
@@ -1219,7 +1236,7 @@ mod tests {
             ));
             let bulk = setup.service(&v1).update_all(&force);
             assert!(bulk.updated.is_empty());
-            assert!(bulk.failed.is_empty());
+            assert!(bulk.failed.is_empty() && bulk.skipped.is_empty());
             assert_eq!(bulk.newer, std::slice::from_ref(&status.path));
         }
         assert_eq!(setup.marker(CopyKind::Agents).version, "1.4.0");
@@ -1272,6 +1289,92 @@ mod tests {
         let status = setup.service(&middle).status(&setup.project.path).unwrap();
         assert_eq!(status.state(), SkillState::Pinned);
         assert!(status.newer_than_package());
+        let bulk = setup.service(&middle).update_all(&Force::Nothing);
+        assert_eq!(bulk.skipped, std::slice::from_ref(&status.path));
+        assert!(bulk.newer.is_empty() && bulk.updated.is_empty() && bulk.failed.is_empty());
+    }
+
+    #[test]
+    fn older_packages_install_nothing_beside_newer_copies() {
+        let setup = Setup::new();
+        let v1 = TestBundle::create("1.3.0", &V1);
+        let v2 = TestBundle::create("1.4.0", &V2);
+        setup
+            .service(&v2)
+            .install(&setup.project.path, &[Agent::Codex])
+            .unwrap();
+        for agents in [&[Agent::Codex][..], &[Agent::Claude][..]] {
+            assert!(matches!(
+                setup.service(&v1).install(&setup.project.path, agents),
+                Err(SkillError::Newer(_))
+            ));
+        }
+        assert_eq!(setup.project.read(&CopyKind::Claude.marker_path()), None);
+        assert_eq!(setup.marker(CopyKind::Agents).agents, [Agent::Codex]);
+    }
+
+    #[test]
+    fn newer_copies_with_local_changes_stay_newer_than_package() {
+        let setup = Setup::new();
+        let v1 = TestBundle::create("1.3.0", &V1);
+        let v2 = TestBundle::create("1.4.0", &V2);
+        setup
+            .service(&v2)
+            .install(&setup.project.path, &[Agent::Codex])
+            .unwrap();
+        setup
+            .project
+            .write(".agents/skills/gputw/SKILL.md", "edited");
+        let status = setup.service(&v1).status(&setup.project.path).unwrap();
+        assert!(!status.copies[0].changed.is_empty());
+        assert_eq!(status.state(), SkillState::NewerThanPackage);
+    }
+
+    #[test]
+    fn interrupted_downgrades_never_look_up_to_date() {
+        let setup = Setup::new();
+        let v1 = TestBundle::create("1.3.0", &V1);
+        let v2 = TestBundle::create("1.4.0", &V2);
+        setup
+            .service(&v2)
+            .install(&setup.project.path, &[Agent::Claude])
+            .unwrap();
+        // A file where the commands folder belongs: the last write of the downgrade fails.
+        fs::remove_dir_all(setup.project.file(".claude/commands")).unwrap();
+        setup.project.write(".claude/commands", "not a folder");
+        assert!(matches!(
+            setup
+                .service(&v1)
+                .downgrade(&setup.project.path, &Force::All),
+            Err(SkillError::Io(_))
+        ));
+        assert_eq!(
+            setup
+                .project
+                .read(".claude/skills/gputw/SKILL.md")
+                .as_deref(),
+            Some("skill v1")
+        );
+        assert_eq!(setup.marker(CopyKind::Claude).version, "1.4.0");
+        let newer = setup.service(&v2).status(&setup.project.path).unwrap();
+        assert_eq!(newer.state(), SkillState::LocalChanges);
+        let older = setup.service(&v1).status(&setup.project.path).unwrap();
+        assert_eq!(older.state(), SkillState::NewerThanPackage);
+
+        fs::remove_file(setup.project.file(".claude/commands")).unwrap();
+        setup
+            .service(&v1)
+            .downgrade(&setup.project.path, &Force::All)
+            .unwrap();
+        let done = setup.service(&v1).status(&setup.project.path).unwrap();
+        assert_eq!(done.state(), SkillState::Latest);
+        assert_eq!(
+            setup
+                .project
+                .read(".claude/commands/gputw-debug.md")
+                .as_deref(),
+            Some("debug v1")
+        );
     }
 
     #[test]
