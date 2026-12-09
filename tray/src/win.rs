@@ -214,16 +214,8 @@ pub fn message_box(
 mod tests {
     use super::*;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, GetDesktopWindow, HWND_MESSAGE,
+        CreateWindowExW, DestroyWindow, HWND_MESSAGE,
     };
-
-    /// Whether this test runs as LocalSystem (S-1-5-18), as some CI runners do.
-    fn running_as_system() -> bool {
-        let user = token_user(unsafe { GetCurrentProcess() }).unwrap();
-        let sid = unsafe { *user.as_ptr().cast::<PSID>() }.cast::<u8>();
-        let prefix = unsafe { std::slice::from_raw_parts(sid, 12) };
-        prefix == [1, 1, 0, 0, 0, 0, 0, 5, 18, 0, 0, 0]
-    }
 
     #[test]
     fn only_windows_of_this_account_are_ours() {
@@ -250,12 +242,8 @@ mod tests {
         let ours = window_is_ours(window);
         unsafe { DestroyWindow(window) };
         assert!(ours);
-
-        // The desktop window belongs to csrss.exe, which runs as SYSTEM: it is ours only
-        // when this test runs as SYSTEM too.
-        assert_eq!(
-            window_is_ours(unsafe { GetDesktopWindow() }),
-            running_as_system()
-        );
+        // No negative case with a real window: which account owns the desktop window
+        // depends on the window station the tests run in (on CI runners it is the
+        // runner's own account), and a test cannot create a window as another account.
     }
 }
