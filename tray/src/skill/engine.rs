@@ -25,7 +25,8 @@ pub enum SkillError {
     Unmanaged(PathBuf),
     /// A marker file exists but cannot be read.
     Marker(PathBuf),
-    /// The project's copy comes from a newer package; updating would downgrade it.
+    /// The project's copy comes from a newer package; updating would downgrade it, so only
+    /// `SkillService::downgrade` does.
     Newer(PathBuf),
     /// A packaged file is missing or does not match its pinned hash.
     Bundle(String),
@@ -59,6 +60,8 @@ pub enum SkillState {
     UpdateAvailable,
     LocalChanges,
     Pinned,
+    /// A copy comes from a newer package than this one; updates leave the project alone.
+    NewerThanPackage,
 }
 
 impl SkillState {
@@ -68,6 +71,7 @@ impl SkillState {
             SkillState::UpdateAvailable => "update-available",
             SkillState::LocalChanges => "local-changes",
             SkillState::Pinned => "pinned",
+            SkillState::NewerThanPackage => "newer-than-package",
         }
     }
 
@@ -77,6 +81,7 @@ impl SkillState {
             SkillState::UpdateAvailable => text.skill_state_update,
             SkillState::LocalChanges => text.skill_state_changes,
             SkillState::Pinned => text.skill_state_pinned,
+            SkillState::NewerThanPackage => text.skill_state_newer,
         }
     }
 }
@@ -103,10 +108,13 @@ pub struct ProjectStatus {
 }
 
 impl ProjectStatus {
-    /// Pinned projects are never shown as updatable.
+    /// Pinned projects are never shown as updatable, and a project with a copy from a newer
+    /// package is not updatable either, even when another copy is older.
     pub fn state(&self) -> SkillState {
         if self.pinned {
             SkillState::Pinned
+        } else if self.newer_than_package() {
+            SkillState::NewerThanPackage
         } else if self.copies.iter().any(|copy| copy.update_available) {
             SkillState::UpdateAvailable
         } else if self.copies.iter().any(|copy| !copy.changed.is_empty()) {
@@ -114,6 +122,11 @@ impl ProjectStatus {
         } else {
             SkillState::Latest
         }
+    }
+
+    /// True when any copy comes from a newer package, so `update` refuses the project.
+    pub fn newer_than_package(&self) -> bool {
+        self.copies.iter().any(|copy| copy.newer_than_package)
     }
 
     pub fn agents(&self) -> Vec<Agent> {
@@ -214,7 +227,10 @@ impl ProjectReport {
 pub struct BulkUpdate {
     pub updated: Vec<ProjectReport>,
     pub failed: Vec<(PathBuf, SkillError)>,
+    /// Pinned projects.
     pub skipped: Vec<PathBuf>,
+    /// Projects with a copy from a newer package, left alone instead of downgraded.
+    pub newer: Vec<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -341,13 +357,29 @@ impl SkillService<'_> {
 
     /// Updates every copy in `project`, pinned or not. A marker gets the new version only after
     /// every file of that copy was written; an interrupted copy keeps its old version and
-    /// records only the finished steps. Refuses to downgrade a newer copy unless `Force::All`.
+    /// records only the finished steps. Refuses with `SkillError::Newer` when a copy comes from
+    /// a newer package, whatever `force` says: going back is `downgrade`.
     pub fn update(&self, project: &Path, force: &Force) -> Result<ProjectReport, SkillError> {
+        self.replace(project, force, false)
+    }
+
+    /// `update`, but copies from a newer package go back to this package's Skill too. Only
+    /// ever aimed at one project; bulk updates never downgrade.
+    pub fn downgrade(&self, project: &Path, force: &Force) -> Result<ProjectReport, SkillError> {
+        self.replace(project, force, true)
+    }
+
+    fn replace(
+        &self,
+        project: &Path,
+        force: &Force,
+        downgrade: bool,
+    ) -> Result<ProjectReport, SkillError> {
         let root = open(project)?;
         let mut prepared = Vec::new();
         for kind in CopyKind::ALL {
             if let Some(marker) = find_marker(&root, kind)? {
-                if *force != Force::All && newer(&marker.version, &self.bundle.version) {
+                if !downgrade && newer(&marker.version, &self.bundle.version) {
                     return Err(SkillError::Newer(root.path().to_path_buf()));
                 }
                 prepared.push(self.prepare(&root, kind, Some(marker), force)?);
@@ -410,12 +442,14 @@ impl SkillService<'_> {
         })
     }
 
-    /// `skill update --all`: every listed project except pinned ones.
+    /// `skill update --all`: every listed project except pinned ones. Projects with a copy from
+    /// a newer package are left alone and listed in `newer`, not counted as failures.
     pub fn update_all(&self, force: &Force) -> BulkUpdate {
         let mut outcome = BulkUpdate {
             updated: Vec::new(),
             failed: Vec::new(),
             skipped: Vec::new(),
+            newer: Vec::new(),
         };
         for entry in self.projects() {
             if entry.pinned {
@@ -424,6 +458,7 @@ impl SkillService<'_> {
             }
             match self.update(&entry.path, force) {
                 Ok(report) => outcome.updated.push(report),
+                Err(SkillError::Newer(_)) => outcome.newer.push(entry.path),
                 Err(error) => outcome.failed.push((entry.path, error)),
             }
         }
@@ -1174,21 +1209,19 @@ mod tests {
             .install(&setup.project.path, &[Agent::Codex])
             .unwrap();
         let status = setup.service(&v1).status(&setup.project.path).unwrap();
-        assert_eq!(status.state(), SkillState::Latest);
+        assert_eq!(status.state(), SkillState::NewerThanPackage);
         assert!(!status.copies[0].update_available);
         assert!(status.copies[0].newer_than_package);
-        assert!(matches!(
-            setup
-                .service(&v1)
-                .update(&setup.project.path, &Force::Nothing),
-            Err(SkillError::Newer(_))
-        ));
-        let bulk = setup.service(&v1).update_all(&Force::Nothing);
-        assert!(bulk.updated.is_empty());
-        assert!(matches!(
-            bulk.failed.as_slice(),
-            [(_, SkillError::Newer(_))]
-        ));
+        for force in [Force::Nothing, Force::All] {
+            assert!(matches!(
+                setup.service(&v1).update(&setup.project.path, &force),
+                Err(SkillError::Newer(_))
+            ));
+            let bulk = setup.service(&v1).update_all(&force);
+            assert!(bulk.updated.is_empty());
+            assert!(bulk.failed.is_empty());
+            assert_eq!(bulk.newer, std::slice::from_ref(&status.path));
+        }
         assert_eq!(setup.marker(CopyKind::Agents).version, "1.4.0");
         assert_eq!(
             setup
@@ -1199,9 +1232,46 @@ mod tests {
         );
         setup
             .service(&v1)
-            .update(&setup.project.path, &Force::All)
+            .downgrade(&setup.project.path, &Force::Nothing)
             .unwrap();
         assert_eq!(setup.marker(CopyKind::Agents).version, "1.3.0");
+        let status = setup.service(&v1).status(&setup.project.path).unwrap();
+        assert_eq!(status.state(), SkillState::Latest);
+    }
+
+    #[test]
+    fn one_newer_copy_holds_back_the_whole_project() {
+        let setup = Setup::new();
+        let v1 = TestBundle::create("1.3.0", &V1);
+        let middle = TestBundle::create("1.3.5", &V1);
+        let v2 = TestBundle::create("1.4.0", &V2);
+        setup
+            .service(&v1)
+            .install(&setup.project.path, &[Agent::Claude])
+            .unwrap();
+        setup
+            .service(&v2)
+            .install(&setup.project.path, &[Agent::Codex])
+            .unwrap();
+        let status = setup.service(&middle).status(&setup.project.path).unwrap();
+        assert!(status.copies.iter().any(|copy| copy.update_available));
+        assert_eq!(status.state(), SkillState::NewerThanPackage);
+        assert!(matches!(
+            setup
+                .service(&middle)
+                .update(&setup.project.path, &Force::All),
+            Err(SkillError::Newer(_))
+        ));
+        assert_eq!(setup.marker(CopyKind::Claude).version, "1.3.0");
+        assert_eq!(setup.marker(CopyKind::Agents).version, "1.4.0");
+
+        setup
+            .service(&middle)
+            .set_pinned(&setup.project.path, true)
+            .unwrap();
+        let status = setup.service(&middle).status(&setup.project.path).unwrap();
+        assert_eq!(status.state(), SkillState::Pinned);
+        assert!(status.newer_than_package());
     }
 
     #[test]

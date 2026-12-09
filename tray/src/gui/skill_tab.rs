@@ -52,6 +52,8 @@ const AGENT_WIDTH: i32 = 420;
 struct Row {
     path: PathBuf,
     pinned: bool,
+    /// A copy comes from a newer package, so Update would refuse; going back is CLI-only.
+    newer: bool,
     cells: Vec<String>,
 }
 
@@ -62,6 +64,7 @@ impl Row {
         match status {
             Ok(status) => Self {
                 pinned: status.pinned,
+                newer: status.newer_than_package(),
                 cells: vec![
                     shown,
                     labels(&status.agents()),
@@ -72,6 +75,7 @@ impl Row {
             },
             Err(error) => Self {
                 pinned: false,
+                newer: false,
                 cells: vec![shown, String::new(), String::new(), error.to_string()],
                 path,
             },
@@ -194,7 +198,7 @@ impl SkillTab {
         let row = self.selected(ui);
         ui.enable(INSTALL, ready);
         ui.enable(UPDATE_ALL, ready && !self.rows.is_empty());
-        ui.enable(UPDATE, ready && row.is_some());
+        ui.enable(UPDATE, ready && row.is_some_and(|row| !row.newer));
         ui.enable(PIN, ready && row.is_some());
         ui.enable(OPEN, row.is_some());
         let text = t();
@@ -278,6 +282,13 @@ impl SkillTab {
                 ("skipped", &outcome.skipped.len().to_string()),
             ],
         );
+        for path in &outcome.newer {
+            message.push('\n');
+            message.push_str(&fill(
+                text.skill_skipped_newer_notice,
+                &[("path", &path.display().to_string())],
+            ));
+        }
         for (path, error) in &outcome.failed {
             message.push('\n');
             message.push_str(&fill(
