@@ -66,7 +66,11 @@ impl Controls {
     }
 
     /// Moves and refonts every control for a new DPI, keeping their 96-DPI layout.
-    pub fn rescale(&self, dpi: u32) {
+    /// Returns false, and does nothing, when the controls are already at that DPI.
+    pub fn rescale(&self, dpi: u32) -> bool {
+        if dpi.max(96) == self.dpi() {
+            return false;
+        }
         self.set_dpi(dpi);
         let placed = self.placed.borrow().clone();
         for (control, rect) in placed {
@@ -76,6 +80,7 @@ impl Controls {
                 SendMessageW(control, WM_SETFONT, self.font() as WPARAM, 1);
             }
         }
+        true
     }
 
     pub fn add(
@@ -435,7 +440,7 @@ pub fn run_modal(owner: HWND, form: &mut dyn Form) -> bool {
     let dpi = form_dpi(owner_dpi, unsafe { GetDpiForWindow(window) });
     let _ = host.controls.set(Controls::with_dpi(window, dpi));
     if let Some(controls) = host.controls.get() {
-        // A WM_DPICHANGED sent while placing updates the DPI before any control exists.
+        // A WM_DPICHANGED sent while placing carries this same DPI, so it changes nothing.
         place(
             window,
             owner,
@@ -545,8 +550,14 @@ unsafe extern "system" fn form_proc(
             0
         }
         WM_DPICHANGED => {
-            if let Some(controls) = host.controls.get() {
-                controls.rescale((wparam & 0xffff) as u32);
+            // Placing the form on its owner's monitor sends this at the DPI the form was
+            // already sized for; the suggested rect then scales that size a second time.
+            let dpi = (wparam & 0xffff) as u32;
+            if host
+                .controls
+                .get()
+                .is_some_and(|controls| controls.rescale(dpi))
+            {
                 let suggested = unsafe { *(lparam as *const RECT) };
                 unsafe {
                     SetWindowPos(
@@ -622,6 +633,19 @@ mod tests {
     fn rects_scale_to_pixels() {
         assert_eq!(pixels((10, 20, 100, 28), 96), (10, 20, 100, 28));
         assert_eq!(pixels((10, 20, 100, 28), 144), (15, 30, 150, 42));
+    }
+
+    #[test]
+    fn only_a_new_dpi_rescales() {
+        // Placing the form on its owner's monitor reports the DPI it was built for.
+        let controls = Controls::with_dpi(null_mut(), 144);
+        assert!(!controls.rescale(144));
+        assert_eq!(controls.dpi(), 144);
+        // A drag to another monitor does rescale.
+        assert!(controls.rescale(96));
+        assert_eq!(controls.dpi(), 96);
+        // Below 96 is read as 96, which is no change.
+        assert!(!controls.rescale(0));
     }
 
     #[test]
