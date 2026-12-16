@@ -1,0 +1,39 @@
+name: GPUtw upstream updates
+
+on:
+  schedule:
+    # 09:17 Asia/Taipei
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gputw-upstream-updates
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Check GPUtw and propose updates
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check and validate upstream pins
+        id: stage
+        shell: pwsh
+        run: ./.github/scripts/stage-upstream-update.ps1 -BodyPath (Join-Path $env:RUNNER_TEMP 'upstream-pr.md')
+      - name: Open or recover the update pull request
+        if: steps.stage.outputs.changed == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GPUTW_UPSTREAM_PR_TOKEN }}
+          UPSTREAM_REPO_TAG: ${{ steps.stage.outputs.repo_tag }}
+          UPSTREAM_MCP_VERSION: ${{ steps.stage.outputs.mcp_version }}
+        run: ./.github/scripts/open-upstream-pr.ps1 -BodyPath (Join-Path $env:RUNNER_TEMP 'upstream-pr.md')
