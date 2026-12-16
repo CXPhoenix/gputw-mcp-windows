@@ -6,6 +6,8 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Preview')]
     [ValidatePattern('^\d+\.\d+\.\d+$')]
     [string]$McpVersion,
+    [Parameter(ParameterSetName = 'Preview')]
+    [switch]$PassThru,
     [Parameter(Mandatory, ParameterSetName = 'Apply')]
     [string]$ReviewedManifest
 )
@@ -127,6 +129,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Preview') {
     $candidatePath = Join-Path $release.directory 'candidate-upstream.json'
     $release.candidate | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $candidatePath -Encoding utf8NoBOM
     $release.imports | Set-Content -LiteralPath (Join-Path $release.directory 'bundle-imports.txt') -Encoding utf8NoBOM
+    if ($PassThru) { return $candidatePath }
     "Prepared $candidatePath"
     'Review the bundle imports and embedded dependency inventory against the official build sources before applying this manifest.'
     return
