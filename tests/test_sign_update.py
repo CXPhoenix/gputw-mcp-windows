@@ -28,7 +28,7 @@ def sign_update(*arguments, passphrase=PASSPHRASE):
     command = (
         "$ProgressPreference = 'SilentlyContinue'; [Console]::OutputEncoding = [Text.Encoding]::UTF8; "
         "$secret = ConvertTo-SecureString $env:SIGN_TEST_PASSPHRASE -AsPlainText -Force; "
-        f"try {{ & '{script}' {quoted} -Passphrase $secret | ConvertTo-Json }} "
+        f"try {{ & '{script}' {quoted} -Passphrase $secret 6>$null | ConvertTo-Json }} "
         "catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }"
     )
     return subprocess.run(
@@ -56,7 +56,7 @@ class SignUpdateTests(unittest.TestCase):
     def new_key(self, name="key.pem"):
         result = sign_update("-NewKey", self.folder / name)
         self.assertEqual(result.returncode, 0, result.stderr)
-        return self.folder / name, json.loads(result.stdout)["PublicKey"]
+        return self.folder / name, json.loads(result.stdout)
 
     def trust(self, primary, backup=None):
         path = self.folder / "keys.json"
@@ -68,6 +68,10 @@ class SignUpdateTests(unittest.TestCase):
         self.assertRegex(public, "^[0-9a-f]{128}$")
         content = key.read_text(encoding="ascii")
         self.assertTrue(content.startswith("-----BEGIN ENCRYPTED PRIVATE KEY-----"))
+        shown = sign_update("-ShowPublicKey", key)
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertEqual(json.loads(shown.stdout), public)
+        self.refused("Check the passphrase", "-ShowPublicKey", key, passphrase="another passphrase")
         self.refused("already exists", "-NewKey", key)
         self.assertEqual(key.read_text(encoding="ascii"), content)
         self.refused("outside Git repositories", "-NewKey", ROOT / "dist" / "key.pem")

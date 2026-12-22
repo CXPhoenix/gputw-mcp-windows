@@ -15,7 +15,7 @@ Do this once, before the first release that supports in-app updates. Without key
 
    The folder must exist. Keep the backup key on offline media, apart from the primary key, and use a different passphrase.
 
-2. Put the two printed public keys in `update-keys.json` as `primary` and `backup`, and commit that file. Public keys are not secret.
+2. Put the two printed public keys in `update-keys.json` as `primary` and `backup`, and commit that file. Public keys are not secret. To print one again, run `.\sign-update.ps1 -ShowPublicKey` with the path of its private key.
 
 Never commit a private key, put one in GitHub Secrets, or type a passphrase as part of a command.
 
