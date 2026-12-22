@@ -35,7 +35,7 @@ ZIP 파일 안에서 바로 또는 임시 폴더에서 런처를 실행하면 GP
 Windows의 **설정** > **앱** > **설치된 앱**에서 **GPUtw MCP for Windows**를 제거합니다. 다음 항목은 남습니다.
 
 - 이름 있는 키와 프로젝트에 설치한 Skill. 키도 삭제하려면 먼저 GPUtw MCP Manager에서 제거하세요.
-- AI 도구의 등록. Codex에서는 `codex mcp remove gputw`로 제거합니다.
+- AI 도구의 등록. `codex mcp remove gputw`, `claude mcp remove --scope user gputw` 또는 `agy mcp remove gputw`로 제거합니다.
 - `%LOCALAPPDATA%\GPUtw-MCP`에 있는 런처 데이터(키 이름과 날짜, Skill 프로젝트 목록, 상태 캐시). 키를 제거한 뒤에는 이 폴더를 삭제해도 됩니다.
 
 ## AI 도구에 등록 {#register-with-your-ai-tool}
@@ -46,14 +46,31 @@ GPUtw MCP Manager에서 **Connect to AI tool…** 버튼을 누르면 등록 명
 cd "$env:LOCALAPPDATA\Programs\GPUtw-MCP"
 ```
 
-그런 다음 Codex에 런처를 등록합니다.
+그런 다음 사용하는 AI 도구에 런처를 등록합니다.
+
+Codex:
 
 ```powershell
-codex mcp add gputw -- (Join-Path $PWD 'gputw-mcp.exe') --stdio
-codex mcp get gputw
+codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
 ```
 
-Codex를 다시 시작한 뒤 `list-gpus`로 공개 GPU 카탈로그를 조회해 달라고 요청합니다.
+Claude Code:
+
+```powershell
+claude mcp add --scope user gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+```
+
+Antigravity CLI (`agy`):
+
+```powershell
+agy mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+```
+
+등록을 확인하려면 `codex mcp get gputw`, `claude mcp get gputw` 또는 `agy mcp list`를 실행합니다.
+
+Claude Code는 기존 등록을 덮어쓰지 않습니다. 경로나 키를 바꾸려면 먼저 `claude mcp remove --scope user gputw`를 실행한 뒤 다시 등록하세요. `--scope user`를 지정하면 모든 폴더에서 이 서버를 사용할 수 있습니다.
+
+AI 도구를 다시 시작한 뒤 `list-gpus`로 공개 GPU 카탈로그를 조회해 달라고 요청합니다.
 
 다른 stdio MCP 클라이언트에서는 명령을 `gputw-mcp.exe`의 절대 경로로 지정하고, 인수에 `--stdio`를 넣습니다.
 

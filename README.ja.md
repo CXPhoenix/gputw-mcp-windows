@@ -17,14 +17,27 @@ GPUtw 公式 MCP サーバーを Windows で使うためのポータブルラン
 ## クイックスタート
 
 1. [最新リリース](https://github.com/CXPhoenix/gputw-mcp-windows/releases/latest)から `GPUtw-MCP-windows-x64-setup.exe` をダウンロードして実行します。現在の Windows アカウント用に `%LOCALAPPDATA%\Programs\GPUtw-MCP` へインストールされ、管理者権限は不要です。ポータブル版を使う場合は、代わりに `GPUtw-MCP-windows-x64.zip` を展開し、移動するときは `GPUtw-MCP` フォルダーごと移動してください。
-2. そのフォルダーで PowerShell を開き、次のコマンドで Codex にランチャーを登録します。
+2. そのフォルダーで PowerShell を開き、使用する AI ツールにランチャーを登録します。
+
+   Codex：
 
    ```powershell
-   codex mcp add gputw -- (Join-Path $PWD 'gputw-mcp.exe') --stdio
-   codex mcp get gputw
+   codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
    ```
 
-3. Codex を再起動し、`list-gpus` で公開 GPU カタログを取得するよう依頼します。stdio に対応するほかの MCP クライアントでは、コマンドに `gputw-mcp.exe` の絶対パス、引数に `--stdio` を指定します。
+   Claude Code：
+
+   ```powershell
+   claude mcp add --scope user gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+   ```
+
+   Antigravity CLI（`agy`）：
+
+   ```powershell
+   agy mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+   ```
+
+3. AI ツールを再起動し、`list-gpus` で公開 GPU カタログを取得するよう依頼します。stdio に対応するほかの MCP クライアントでは、コマンドに `gputw-mcp.exe` の絶対パス、引数に `--stdio` を指定します。
 
 ## ドキュメント
 

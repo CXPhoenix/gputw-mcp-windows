@@ -17,12 +17,54 @@ pub fn launcher_args(key: Option<&KeyName>) -> Vec<String> {
     args
 }
 
-/// A PowerShell command for Codex. The single-quoted path keeps `$` and backticks literal.
+/// An MCP client the launcher can write a registration for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Client {
+    Codex,
+    Claude,
+    Agy,
+    /// Any other client that reads an `mcpServers` JSON configuration.
+    Json,
+}
+
+impl Client {
+    pub const ALL: [Client; 4] = [Client::Codex, Client::Claude, Client::Agy, Client::Json];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Client::Codex => "codex",
+            Client::Claude => "claude",
+            Client::Agy => "agy",
+            Client::Json => "json",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|client| client.as_str() == text)
+    }
+
+    /// The text to copy: a PowerShell command, or the JSON configuration.
+    pub fn registration(self, launcher: &Path, key: Option<&KeyName>) -> String {
+        let add = match self {
+            Client::Codex => "codex mcp add",
+            // Claude Code's default scope covers only the folder the command runs in.
+            Client::Claude => "claude mcp add --scope user",
+            Client::Agy => "agy mcp add",
+            Client::Json => {
+                return serde_json::to_string_pretty(&json_config(launcher, key))
+                    .unwrap_or_default()
+            }
+        };
+        powershell_command(add, launcher, key)
+    }
+}
+
+/// The single-quoted path keeps `$` and backticks literal.
 /// PowerShell also ends a single-quoted string at the typographic quotes U+2018 to U+201B,
 /// so each of those is doubled like `'`.
-/// The separator is quoted too: when `codex` resolves to npm's `codex.ps1` shim, PowerShell
+/// The separator is quoted too: when the client resolves to an npm `.ps1` shim, PowerShell
 /// would consume a bare `--` as its own end-of-parameters marker.
-pub fn codex_command(launcher: &Path, key: Option<&KeyName>) -> String {
+fn powershell_command(add: &str, launcher: &Path, key: Option<&KeyName>) -> String {
     let path: String = launcher
         .display()
         .to_string()
@@ -33,7 +75,7 @@ pub fn codex_command(launcher: &Path, key: Option<&KeyName>) -> String {
         })
         .collect();
     format!(
-        "codex mcp add {SERVER_NAME} '--' '{path}' {}",
+        "{add} {SERVER_NAME} '--' '{path}' {}",
         launcher_args(key).join(" ")
     )
 }
@@ -92,19 +134,19 @@ mod tests {
     fn codex_commands_name_the_key_but_never_contain_it() {
         let launcher = Path::new(r"C:\Tools\GPUtw-MCP\gputw-mcp.exe");
         assert_eq!(
-            codex_command(launcher, Some(&school())),
+            Client::Codex.registration(launcher, Some(&school())),
             r"codex mcp add gputw '--' 'C:\Tools\GPUtw-MCP\gputw-mcp.exe' --stdio --key school"
         );
         assert_eq!(
-            codex_command(launcher, None),
+            Client::Codex.registration(launcher, None),
             r"codex mcp add gputw '--' 'C:\Tools\GPUtw-MCP\gputw-mcp.exe' --stdio"
         );
         assert_eq!(
-            codex_command(Path::new(r"C:\O'Neil\gputw-mcp.exe"), None),
+            Client::Codex.registration(Path::new(r"C:\O'Neil\gputw-mcp.exe"), None),
             r"codex mcp add gputw '--' 'C:\O''Neil\gputw-mcp.exe' --stdio"
         );
         assert_eq!(
-            codex_command(
+            Client::Codex.registration(
                 Path::new("C:\\O\u{2019}Neil\u{2018}\u{201A}\u{201B}\\gputw-mcp.exe"),
                 None
             ),
@@ -112,6 +154,26 @@ mod tests {
              'C:\\O\u{2019}\u{2019}Neil\u{2018}\u{2018}\u{201A}\u{201A}\u{201B}\u{201B}\\gputw-mcp.exe' \
              --stdio"
         );
+    }
+
+    #[test]
+    fn every_client_has_its_own_registration() {
+        let launcher = Path::new(r"C:\Tools\GPUtw-MCP\gputw-mcp.exe");
+        assert_eq!(
+            Client::Claude.registration(launcher, Some(&school())),
+            r"claude mcp add --scope user gputw '--' 'C:\Tools\GPUtw-MCP\gputw-mcp.exe' --stdio --key school"
+        );
+        assert_eq!(
+            Client::Agy.registration(launcher, Some(&school())),
+            r"agy mcp add gputw '--' 'C:\Tools\GPUtw-MCP\gputw-mcp.exe' --stdio --key school"
+        );
+        let json: Value =
+            serde_json::from_str(&Client::Json.registration(launcher, Some(&school()))).unwrap();
+        assert_eq!(json, json_config(launcher, Some(&school())));
+        for client in Client::ALL {
+            assert_eq!(Client::parse(client.as_str()), Some(client));
+        }
+        assert_eq!(Client::parse("vim"), None);
     }
 
     #[test]

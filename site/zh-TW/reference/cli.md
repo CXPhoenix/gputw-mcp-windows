@@ -38,7 +38,7 @@ gputw-mcp.exe --stdio [--key <name>] | --keys | --version | --check-updates
   key default [<名稱>|--clear]
   key check [<名稱>|--all]
   key expires <名稱> <yyyy-mm-dd>|never
-  key command [<名稱>] [--client codex|json]
+  key command [<名稱>] [--client codex|claude|agy|json]
   key resolve [--key <名稱>]
   key import-env [--name <名稱>] [--remove-env] [--no-check]
   skill install <專案資料夾> [--agent claude,codex,gemini]
@@ -65,7 +65,7 @@ gputw-mcp.exe --stdio [--key <name>] | --keys | --version | --check-updates
 | `key default [<name>\|--clear]` | 顯示、設定或清除預設金鑰。 |
 | `key check [<name>\|--all]` | 向 GPUtw 檢查金鑰。 |
 | `key expires <name> <yyyy-mm-dd>\|never` | 設定或清除金鑰的到期日。 |
-| `key command [<name>] [--client codex\|json]` | 印出 Codex 的登錄指令或 JSON 設定。指令只寫金鑰名稱，一律不含金鑰本身。 |
+| `key command [<name>] [--client codex\|claude\|agy\|json]` | 印出 Codex（預設）、Claude Code 或 Antigravity CLI（`agy`）的登錄指令，或 JSON 設定。指令只寫金鑰名稱，一律不含金鑰本身。 |
 | `key resolve [--key <name>]` | 顯示 `--stdio` 會使用哪一支金鑰，以及它的來源。 |
 | `key import-env` | 把使用者環境變數 `GPUTW_API_KEY` 匯入為具名金鑰。`--remove-env` 會在匯入後刪除這個變數。 |
 

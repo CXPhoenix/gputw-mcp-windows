@@ -9,7 +9,7 @@ use crate::keys::probe::Probe;
 use crate::keys::resolve::{self, KeySource, ResolveError};
 use crate::keys::secret::Secret;
 use crate::keys::status::KeyState;
-use crate::mcp_config;
+use crate::mcp_config::{self, Client};
 use crate::text::{fill, t};
 use serde_json::{json, Value};
 use std::io;
@@ -364,23 +364,20 @@ fn command_line(args: &[String], cx: &mut Context) -> Result<Report, Failure> {
             return Err(Failure::not_found(name));
         }
     }
-    let mut report = match parsed.value("--client").unwrap_or("codex") {
-        "codex" => {
-            let command = mcp_config::codex_command(&cx.launcher, key.as_ref());
-            Report::new(json!({ "client": "codex", "command": command }), command)
-        }
-        "json" => {
-            let config = mcp_config::json_config(&cx.launcher, key.as_ref());
-            let pretty = serde_json::to_string_pretty(&config).unwrap_or_default();
-            Report::new(json!({ "client": "json", "config": config }), pretty)
-        }
-        other => {
-            return Err(Failure::usage(fill(
-                t().cli_unknown_client,
-                &[("client", other)],
-            )))
-        }
+    let client = match parsed.value("--client") {
+        None => Client::Codex,
+        Some(text) => Client::parse(text)
+            .ok_or_else(|| Failure::usage(fill(t().cli_unknown_client, &[("client", text)])))?,
     };
+    let registration = client.registration(&cx.launcher, key.as_ref());
+    let data = match client {
+        Client::Json => {
+            let config = mcp_config::json_config(&cx.launcher, key.as_ref());
+            json!({ "client": client.as_str(), "config": config })
+        }
+        _ => json!({ "client": client.as_str(), "command": registration }),
+    };
+    let mut report = Report::new(data, registration);
     if cx.in_temp {
         report = report.warn(t().cli_launcher_in_temp);
     }
@@ -516,7 +513,7 @@ mod tests {
     use crate::keys::name::KeyName;
     use crate::keys::probe::Probe;
     use crate::keys::resolve::KeySource;
-    use crate::mcp_config::codex_command;
+    use crate::mcp_config::Client;
     use crate::text::{fill, t};
     use std::path::Path;
 
@@ -635,8 +632,21 @@ mod tests {
         let codex = harness.run(&["key", "command", "school"]);
         let launcher = Path::new(r"C:\Tools\GPUtw-MCP\gputw-mcp.exe");
         let name = KeyName::parse("school").unwrap();
-        assert_eq!(codex.json["command"], codex_command(launcher, Some(&name)));
+        assert_eq!(codex.json["client"], "codex");
+        assert_eq!(
+            codex.json["command"],
+            Client::Codex.registration(launcher, Some(&name))
+        );
         assert!(!codex.json.to_string().contains("aaaa1111"));
+        for client in [Client::Claude, Client::Agy] {
+            let output = harness.run(&["key", "command", "school", "--client", client.as_str()]);
+            assert_eq!(output.json["client"], client.as_str());
+            assert_eq!(
+                output.json["command"],
+                client.registration(launcher, Some(&name))
+            );
+            assert!(!output.json.to_string().contains("aaaa1111"));
+        }
         let json = harness.run(&["key", "command", "--client", "json"]);
         assert_eq!(
             json.json["config"]["mcpServers"]["gputw"]["args"],

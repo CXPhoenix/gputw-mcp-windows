@@ -35,7 +35,7 @@ ZIP から直接、または一時フォルダーからランチャーを実行�
 Windows の **設定** > **アプリ** > **インストールされているアプリ** で **GPUtw MCP for Windows** をアンインストールします。次のものは残ります。
 
 - 名前付きキーと、プロジェクトに導入した Skill。キーも削除する場合は、先に GPUtw MCP Manager で削除してください。
-- AI ツールへの登録。Codex では `codex mcp remove gputw` で削除します。
+- AI ツールへの登録。`codex mcp remove gputw`、`claude mcp remove --scope user gputw`、`agy mcp remove gputw` のいずれかで削除します。
 - `%LOCALAPPDATA%\GPUtw-MCP` にあるランチャーのデータ（キーの名前と日付、Skill を導入したプロジェクトの一覧、状態のキャッシュ）。キーを削除した後は、このフォルダーを削除してもかまいません。
 
 ## AI ツールに登録する {#register-with-your-ai-tool}
@@ -46,14 +46,31 @@ Windows の **設定** > **アプリ** > **インストールされているア�
 cd "$env:LOCALAPPDATA\Programs\GPUtw-MCP"
 ```
 
-次に、Codex にランチャーを登録します。
+次に、使用する AI ツールにランチャーを登録します。
+
+Codex：
 
 ```powershell
-codex mcp add gputw -- (Join-Path $PWD 'gputw-mcp.exe') --stdio
-codex mcp get gputw
+codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
 ```
 
-Codex を再起動し、`list-gpus` で公開 GPU カタログを取得するよう依頼します。
+Claude Code：
+
+```powershell
+claude mcp add --scope user gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+```
+
+Antigravity CLI（`agy`）：
+
+```powershell
+agy mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+```
+
+登録を確認するには、`codex mcp get gputw`、`claude mcp get gputw`、`agy mcp list` のいずれかを実行します。
+
+Claude Code は既存の登録を上書きしません。パスやキーを変更するときは、先に `claude mcp remove --scope user gputw` を実行してから登録し直してください。`--scope user` を付けると、すべてのフォルダーでこのサーバーを使えます。
+
+AI ツールを再起動し、`list-gpus` で公開 GPU カタログを取得するよう依頼します。
 
 stdio に対応するほかの MCP クライアントでは、コマンドに `gputw-mcp.exe` の絶対パス、引数に `--stdio` を指定します。
 

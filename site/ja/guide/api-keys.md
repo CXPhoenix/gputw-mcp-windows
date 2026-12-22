@@ -30,7 +30,7 @@
 
 ## AI ツールを接続する {#connect-an-ai-tool}
 
-**Connect to AI tool…** を選ぶと、Codex 用の登録コマンド（PowerShell）または JSON 形式の設定をコピーできます。名前付きキーか、既定のキー（`--key` なし）を選びます。コマンドに入るのはキーの名前だけで、キーそのものは決して入りません。
+**Connect to AI tool…** を選ぶと、Codex、Claude Code、Antigravity CLI（`agy`）用の PowerShell 登録コマンド、またはほかのツール向けの JSON 形式の設定をコピーできます。名前付きキーか、既定のキー（`--key` なし）を選びます。コマンドに入るのはキーの名前だけで、キーそのものは決して入りません。
 
 <figure class="doc-figure">
 
@@ -47,6 +47,8 @@ PowerShell からは、代わりに `gputw-mcp-cli.exe` を使います。
 .\gputw-mcp-cli.exe key add school --default
 codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio --key school
 ```
+
+ほかの AI ツールの登録コマンドは、`key command school --client claude` または `--client agy` で出力できます。Claude Code に `gputw` がすでに登録されている場合は、先に `claude mcp remove --scope user gputw` を実行してください。
 
 `key add` は、入力したキーを画面に表示せずに受け付けます。すべてのコマンドは[コマンドライン](../reference/cli)を参照してください。
 

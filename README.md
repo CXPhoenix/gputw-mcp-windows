@@ -17,14 +17,27 @@ A portable Windows launcher for the official GPUtw MCP server. The Rust launcher
 ## Quick start
 
 1. Download `GPUtw-MCP-windows-x64-setup.exe` from the [latest release](https://github.com/CXPhoenix/gputw-mcp-windows/releases/latest) and run it. It installs to `%LOCALAPPDATA%\Programs\GPUtw-MCP` for your Windows account, without administrator rights. To use the portable version instead, extract `GPUtw-MCP-windows-x64.zip` and keep the entire `GPUtw-MCP` folder together.
-2. Open PowerShell in that folder and register the launcher with Codex.
+2. Open PowerShell in that folder and register the launcher with your AI tool.
+
+   Codex:
 
    ```powershell
-   codex mcp add gputw -- (Join-Path $PWD 'gputw-mcp.exe') --stdio
-   codex mcp get gputw
+   codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
    ```
 
-3. Restart Codex and ask it to query the public GPU catalog with `list-gpus`. For another stdio MCP client, use the absolute path to `gputw-mcp.exe` as the command and `--stdio` as its argument.
+   Claude Code:
+
+   ```powershell
+   claude mcp add --scope user gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+   ```
+
+   Antigravity CLI (`agy`):
+
+   ```powershell
+   agy mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+   ```
+
+3. Restart the AI tool and ask it to query the public GPU catalog with `list-gpus`. For another stdio MCP client, use the absolute path to `gputw-mcp.exe` as the command and `--stdio` as its argument.
 
 ## Documentation
 

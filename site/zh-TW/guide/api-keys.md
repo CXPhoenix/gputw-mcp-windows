@@ -26,7 +26,7 @@
 
 ## 連接 AI 工具 {#connect-an-ai-tool}
 
-選擇 **「連接到 AI 工具…」**，複製 Codex（PowerShell）的登錄指令或 JSON 設定。選擇一支具名金鑰，或選預設金鑰（不加 `--key`）。指令只寫金鑰名稱，一律不含金鑰本身。
+選擇 **「連接到 AI 工具…」**，複製 Codex、Claude Code 或 Antigravity CLI（`agy`）的 PowerShell 登錄指令，或供其他工具使用的 JSON 設定。選擇一支具名金鑰，或選預設金鑰（不加 `--key`）。指令只寫金鑰名稱，一律不含金鑰本身。
 
 <figure class="doc-figure">
 
@@ -43,6 +43,8 @@
 .\gputw-mcp-cli.exe key add school --default
 codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio --key school
 ```
+
+其他 AI 工具可用 `key command school --client claude` 或 `--client agy` 印出登錄指令。如果 Claude Code 已有 `gputw` 的登錄，請先執行 `claude mcp remove --scope user gputw`。
 
 `key add` 會要求輸入金鑰，且不在畫面上顯示。所有指令請參閱[命令列](../reference/cli)。
 
