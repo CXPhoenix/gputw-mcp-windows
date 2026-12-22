@@ -32,7 +32,8 @@ const PREFIX: &str = "GPUtw-MCP-update-";
 const PARTIAL: &str = "part";
 const COMPLETE: &str = "exe";
 
-type Sink<'a> = dyn FnMut(&[u8]) -> io::Result<()> + 'a;
+/// Receives a file in pieces.
+pub type Sink<'a> = dyn FnMut(&[u8]) -> io::Result<()> + 'a;
 
 /// Where the files of a release come from.
 pub trait Source {

@@ -12,7 +12,10 @@ pub const RELEASE_URL: &str = "https://github.com/GPUtw-ai/GPUtw-Skill/releases"
 /// This launcher's own latest release, with its installer and ZIP.
 pub const DOWNLOAD_URL: &str = "https://github.com/CXPhoenix/gputw-mcp-windows/releases/latest";
 /// The version of this launcher, as shown to the user.
-pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const APP_VERSION: &str = match option_env!("GPUTW_TEST_VERSION") {
+    Some(version) if cfg!(feature = "update-test") => version,
+    _ => env!("CARGO_PKG_VERSION"),
+};
 pub const TIMER_INTERVAL_MS: u32 = 60 * 60 * 1_000;
 const CACHE_INTERVAL: u64 = 24 * 60 * 60;
 
@@ -112,30 +115,14 @@ pub fn check() -> io::Result<Report> {
     let pinned = parse_json(include_bytes!("../../upstream.json"))?;
     let repo = version_field(&pinned, "repoTag")?;
     let mcp = version_field(&pinned, "mcpVersion")?;
-    let query = |host, path, field| {
-        let response = get_json(host, path)?;
-        if response["draft"].as_bool() == Some(true)
-            || response["prerelease"].as_bool() == Some(true)
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "Not a stable release",
-            ));
-        }
-        version_field(&response, field)
-    };
     Ok(Report {
         app: Source {
             current: app,
-            latest: query(
-                "api.github.com",
-                "/repos/CXPhoenix/gputw-mcp-windows/releases/latest",
-                "tag_name",
-            ),
+            latest: latest_app(),
         },
         repo: Source {
             current: repo,
-            latest: query(
+            latest: latest(
                 "api.github.com",
                 "/repos/GPUtw-ai/GPUtw-Skill/releases/latest",
                 "tag_name",
@@ -143,7 +130,7 @@ pub fn check() -> io::Result<Report> {
         },
         mcp: Source {
             current: mcp,
-            latest: query(
+            latest: latest(
                 "registry.npmjs.org",
                 "/@gputw%2fmcp-server/latest",
                 "version",
@@ -152,7 +139,45 @@ pub fn check() -> io::Result<Report> {
     })
 }
 
-fn app_version() -> io::Result<Version> {
+/// The latest published version of this launcher.
+pub fn latest_app() -> io::Result<Version> {
+    #[cfg(feature = "update-test")]
+    return crate::update::test_source::latest();
+    #[cfg(not(feature = "update-test"))]
+    latest(
+        "api.github.com",
+        "/repos/CXPhoenix/gputw-mcp-windows/releases/latest",
+        "tag_name",
+    )
+}
+
+fn latest(host: &str, path: &str, field: &str) -> io::Result<Version> {
+    let response = get_json(host, path)?;
+    if response["draft"].as_bool() == Some(true) || response["prerelease"].as_bool() == Some(true) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Not a stable release",
+        ));
+    }
+    version_field(&response, field)
+}
+
+/// A newer version of this launcher, for the manager window. Uses today's check if there was
+/// one. Otherwise it asks only for this launcher and leaves the daily check to the tray.
+pub fn newer_app() -> Option<Version> {
+    let mut cache = Cache::load();
+    if cache.is_due() {
+        if let Ok(latest) = latest_app() {
+            // The tray may have recorded its own check in the meantime.
+            cache = Cache::load();
+            cache.app_latest = Some(latest);
+            cache.save();
+        }
+    }
+    cache.known_app_update()
+}
+
+pub fn app_version() -> io::Result<Version> {
     Version::parse(APP_VERSION)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "Not a stable launcher version"))
 }

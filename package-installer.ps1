@@ -42,9 +42,15 @@ $staging = Join-Path ([IO.Path]::GetTempPath()) "gputw-mcp-installer-$([guid]::N
 try {
     Expand-Archive -LiteralPath $archive -DestinationPath $staging
     $package = Join-Path $staging 'GPUtw-MCP'
-    $version = (& (Join-Path $package 'gputw-mcp-cli.exe') --json --version | ConvertFrom-Json).version
+    $build = & (Join-Path $package 'gputw-mcp-cli.exe') --json --version | ConvertFrom-Json
+    $version = $build.version
     if ($LASTEXITCODE -ne 0 -or $version -cnotmatch '^\d+\.\d+\.\d+$') {
         throw "Could not read the launcher version from $archive."
+    }
+    $test = $build.PSObject.Properties['updateTest'] -or
+        (& (Join-Path $package 'gputw-mcp.exe') --version | Out-String) -match 'update test'
+    if ($test -and -not $Instance) {
+        throw "$archive holds a build for update tests, which takes updates from a local folder."
     }
     $source = [regex]::Match((Get-Content -Raw -LiteralPath (Join-Path $repo 'tray/Cargo.toml')), '(?m)^version = "([^"]+)"').Groups[1].Value
     $pins = (Get-FileHash -LiteralPath (Join-Path $repo 'upstream.json')).Hash

@@ -92,6 +92,11 @@ try {
         }
     }
 
+    if ((& $cli --json --version | ConvertFrom-Json).PSObject.Properties['updateTest'] -or
+        (& $launcher --version | Out-String) -match 'update test') {
+        throw 'This is a build for update tests. Rebuild without the update-test feature.'
+    }
+
     foreach ($relative in 'gputw-mcp.exe', 'gputw-mcp-cli.exe', 'runtime/node.exe') {
         $target = Join-Path $package $relative
         if ((Test-Path -LiteralPath $target -PathType Leaf) -and

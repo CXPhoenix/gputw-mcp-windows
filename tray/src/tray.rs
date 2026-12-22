@@ -7,6 +7,7 @@ use crate::platform::present::{announcements_line, menu_label, status_line};
 use crate::platform::source::GpuTwStatus;
 use crate::platform::{self, Check, Finish, Tracker};
 use crate::text::{fill, t, Text};
+use crate::update::install;
 use crate::updates::{self, Cache, Report, Source, Version, APP_VERSION, RELEASE_URL};
 use crate::win::wide;
 use std::cell::{Cell, RefCell};
@@ -332,7 +333,7 @@ impl Notification {
             if self.append_platform(menu, text) {
                 AppendMenuW(menu, MF_SEPARATOR, 0, null());
             }
-            let (flags, id, label) = app_line(self.app_update.get(), text);
+            let (flags, id, label) = app_line(self.app_update.get(), install::is_supported(), text);
             AppendMenuW(menu, flags, id, wide(&label).as_ptr());
             AppendMenuW(
                 menu,
@@ -523,12 +524,21 @@ pub(crate) fn icon_data(window: HWND) -> NOTIFYICONDATAW {
 }
 
 /// The menu line with this launcher's version, or the download of a newer one.
-fn app_line(update: Option<Version>, text: &Text) -> (MENU_ITEM_FLAGS, usize, String) {
+fn app_line(
+    update: Option<Version>,
+    supported: bool,
+    text: &Text,
+) -> (MENU_ITEM_FLAGS, usize, String) {
     let version = ("version", APP_VERSION);
     match update {
         Some(latest) => {
             let latest = latest.to_string();
-            let label = fill(text.menu_app_update, &[version, ("latest", &latest)]);
+            let template = if supported {
+                text.menu_app_update
+            } else {
+                text.menu_app_download
+            };
+            let label = fill(template, &[version, ("latest", &latest)]);
             (MF_STRING, DOWNLOAD, label)
         }
         None => {
@@ -777,12 +787,15 @@ mod tests {
 
     #[test]
     fn the_menu_shows_this_version_and_offers_a_newer_one() {
-        let (flags, _, label) = app_line(None, &EN);
+        let (flags, _, label) = app_line(None, true, &EN);
         assert_ne!(flags & MF_GRAYED, 0);
         assert!(label.ends_with(APP_VERSION));
 
-        let (flags, id, label) = app_line(Some(version("9.0.0")), &EN);
-        assert_eq!((flags, id), (MF_STRING, DOWNLOAD));
-        assert!(label.contains("9.0.0") && label.contains(APP_VERSION));
+        for (supported, verb) in [(true, "Update"), (false, "Download")] {
+            let (flags, id, label) = app_line(Some(version("9.0.0")), supported, &EN);
+            assert_eq!((flags, id), (MF_STRING, DOWNLOAD));
+            assert!(label.starts_with(verb), "{label}");
+            assert!(label.contains("9.0.0") && label.contains(APP_VERSION));
+        }
     }
 }

@@ -5,6 +5,7 @@ use crate::gui::{init, wrapped_lines};
 use crate::keys::name::KeyName;
 use crate::keys::secret::Secret;
 use crate::text::{fill, t};
+use std::ptr::null_mut;
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::Controls::EM_SETSEL;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -126,6 +127,58 @@ pub fn ask(
     };
     run_modal(owner, &mut form);
     form.chosen
+}
+
+struct TimedNotice<'a> {
+    title: &'a str,
+    message: &'a str,
+    timeout: u32,
+}
+
+impl TimedNotice<'_> {
+    fn height(&self) -> i32 {
+        wrapped_lines(self.message, UNITS_PER_LINE) * LINE_HEIGHT
+    }
+}
+
+impl Form for TimedNotice<'_> {
+    fn title(&self) -> String {
+        self.title.to_owned()
+    }
+
+    fn size(&self) -> (i32, i32) {
+        (WIDTH, 16 + self.height() + 16 + 28 + 16)
+    }
+
+    fn create(&mut self, ui: &Controls) {
+        ui.label(MESSAGE, self.message, (16, 16, WIDTH - 32, self.height()));
+        ui.button(
+            IDOK,
+            t().button_ok,
+            (
+                WIDTH - 16 - BUTTON_WIDTH,
+                32 + self.height(),
+                BUTTON_WIDTH,
+                28,
+            ),
+            true,
+        );
+        ui.focus(IDOK);
+    }
+
+    fn timeout(&self) -> Option<u32> {
+        Some(self.timeout)
+    }
+}
+
+/// Shows a message that closes by itself after `timeout` milliseconds.
+pub fn notice(title: &str, message: &str, timeout: u32) {
+    let mut form = TimedNotice {
+        title,
+        message,
+        timeout,
+    };
+    run_modal(null_mut(), &mut form);
 }
 
 struct TextPrompt<'a> {

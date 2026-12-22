@@ -33,7 +33,7 @@ MCP クライアントが接続している間、GPUtw MCP は Windows の通知
 | **Platform status: …** | GPUtw プラットフォームが正常か、機能が低下しているか、障害が発生しているかを示します。クリックすると状況ページを開きます。 |
 | **Platform announcements (N)** | 掲載中の GPUtw プラットフォームのお知らせを一覧表示します。いずれかをクリックすると状況ページを開きます。 |
 | **Stop GPUtw MCP** | このパッケージで起動したローカルの MCP セッションをすべて終了し、アイコンを消します。クラウド上の GPU インスタンスは稼働を続けます。 |
-| **GPUtw MCP for Windows …** | 使用中のバージョンを示します。新しいバージョンがあると **Download version …** に変わり、クリックするとダウンロードページを開きます。 |
+| **GPUtw MCP for Windows …** | 使用中のバージョンを示します。新しいバージョンがあると **Update to …** に変わり、クリックすると[更新](./getting-started#update)を開始します。ポータブル版 ZIP では **Download version …** に変わり、ダウンロードページを開きます。 |
 | **Check for updates** | このアプリの最新バージョンと、GitHub と npm の公式バージョンをすぐに確認します。 |
 | **Upstream release notes** | GPUtw の GitHub Releases ページを開きます。 |
 
@@ -55,7 +55,7 @@ MCP クライアントが接続している間、GPUtw MCP は Windows の通知
 
 MCP の接続中、ランチャーは Windows ユーザーごとに 1 日 1 回を上限として、このアプリと GPUtw 公式プロジェクトの安定版リリースの有無もバックグラウンドで確認します。
 
-- **New version of GPUtw MCP for Windows**：通知をクリックしてダウンロードページを開き、[新しいインストーラーを実行](./getting-started#update)してください。自動でダウンロードやインストールが行われることはありません。
+- **New version of GPUtw MCP for Windows**：通知をクリックすると[更新](./getting-started#update)を開始します。確認するまで、ダウンロードやインストールは行われません。ポータブル版 ZIP ではダウンロードページが開きます。
 - **GPUtw upstream update available**：GPUtw が、このパッケージの同梱版より新しいものを公開しています。このアプリの今後のバージョンで提供されます。[公式の更新](../reference/upstream-updates)を参照してください。
 
-GPUtw MCP Manager のタイトルバーにも使用中のバージョンが表示されます。
+GPUtw MCP Manager のタイトルバーには使用中のバージョンが表示され、新しいバージョンがあると **Update…** ボタンも表示されます。

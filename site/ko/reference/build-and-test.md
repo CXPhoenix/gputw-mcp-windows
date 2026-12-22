@@ -19,7 +19,7 @@ python -m unittest discover -s tests -v
 python -m unittest discover -s tests -p test_installer.py -v
 ```
 
-설치 프로그램 테스트는 독립된 테스트 그룹용 설치 프로그램을 따로 빌드합니다. 이를 사용해 현재 Windows 계정에서 MCP 연결이 있을 때와 없을 때의 설치, 업데이트, 제거를 확인합니다.
+설치 프로그램 테스트는 독립된 테스트 그룹용 설치 프로그램을 따로 빌드합니다. 이를 사용해 현재 Windows 계정에서 MCP 연결이 있을 때와 없을 때의 설치, 업데이트, 제거를 확인합니다. `test_in_app_update.py`는 테스트용 런처도 빌드하여 앱 안에서 업데이트합니다.
 
 ## 데스크톱 통합 테스트 {#desktop-integration-test}
 

@@ -16,6 +16,11 @@ path = "src/main.rs"
 name = "gputw-mcp-cli"
 path = "src/bin/gputw-mcp-cli.rs"
 
+[features]
+# End-to-end tests of in-app updates only: takes updates and keys from a folder next to the
+# program. package-windows.ps1 refuses such a build.
+update-test = []
+
 [dependencies]
 serde_json = "1"
 windows-sys = { version = "0.61.2", features = [

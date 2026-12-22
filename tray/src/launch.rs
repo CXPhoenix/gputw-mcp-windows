@@ -1,21 +1,23 @@
-//! Opens the manager window or a fixed web page.
+//! Opens the manager window, the updater or a fixed web page.
 
 use crate::keys::resolve;
 use crate::lang;
 use crate::notice::NoticeAction;
 use crate::platform::present::status_url;
+use crate::update::install;
 use crate::updates::{DOWNLOAD_URL, RELEASE_URL};
-use crate::win::wide;
+use crate::win::{wide, Handle};
 use std::env;
 use std::ffi::OsString;
 use std::io;
 use std::mem::size_of;
 use std::os::windows::ffi::OsStrExt;
+use std::path::Path;
 use std::ptr::{null, null_mut};
-use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED};
+use windows_sys::Win32::Foundation::ERROR_ACCESS_DENIED;
 use windows_sys::Win32::System::Threading::{
-    CreateProcessW, CREATE_BREAKAWAY_FROM_JOB, CREATE_UNICODE_ENVIRONMENT, PROCESS_INFORMATION,
-    STARTUPINFOW,
+    CreateProcessW, CREATE_BREAKAWAY_FROM_JOB, CREATE_UNICODE_ENVIRONMENT, PROCESS_CREATION_FLAGS,
+    PROCESS_INFORMATION, STARTUPINFOW,
 };
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, SW_SHOWNORMAL};
@@ -57,52 +59,72 @@ pub fn environment_block(variables: impl IntoIterator<Item = (OsString, OsString
     block
 }
 
-/// Starts `gputw-mcp.exe --keys` without inheriting any handle, so the manager never
-/// receives this connection's MCP pipes, and without the client's `GPUTW_API_KEY`.
-pub fn open_manager() -> io::Result<()> {
-    let launcher = env::current_exe()?;
-    let application: Vec<u16> = launcher.as_os_str().encode_wide().chain([0]).collect();
+/// A process started by `create`.
+pub struct Started {
+    pub process: Handle,
+    pub thread: Handle,
+    pub id: u32,
+}
+
+/// Starts a program without inheriting any handle, so it never receives this connection's
+/// MCP pipes, and without the client's `GPUTW_API_KEY`. `arguments` must already be quoted.
+pub fn create(
+    program: &Path,
+    arguments: &str,
+    folder: Option<&Path>,
+    flags: PROCESS_CREATION_FLAGS,
+) -> io::Result<Started> {
+    let units = |path: &Path| -> Vec<u16> { path.as_os_str().encode_wide().chain([0]).collect() };
+    let application = units(program);
     let mut command_line: Vec<u16> = "\""
         .encode_utf16()
-        .chain(launcher.as_os_str().encode_wide())
-        .chain("\" --keys".encode_utf16())
+        .chain(program.as_os_str().encode_wide())
+        .chain(format!("\" {arguments}").encode_utf16())
         .chain([0])
         .collect();
+    let folder = folder.map(units);
     let startup = STARTUPINFOW {
         cb: size_of::<STARTUPINFOW>() as u32,
         ..Default::default()
     };
     let environment = environment_block(env::vars_os());
     let mut process = PROCESS_INFORMATION::default();
-    let mut create = |flags| unsafe {
+    let created = unsafe {
         CreateProcessW(
             application.as_ptr(),
             command_line.as_mut_ptr(),
             null(),
             null(),
             0,
-            flags,
+            CREATE_UNICODE_ENVIRONMENT | flags,
             environment.as_ptr().cast(),
-            null(),
+            folder.as_ref().map_or(null(), |folder| folder.as_ptr()),
             &startup,
             &mut process,
         )
     };
-    // Leave the MCP client's job if it allows that, so closing the client (which may kill
-    // its job) does not close the manager window too.
-    let mut created = create(CREATE_UNICODE_ENVIRONMENT | CREATE_BREAKAWAY_FROM_JOB);
-    if created == 0 && io::Error::last_os_error().raw_os_error() == Some(ERROR_ACCESS_DENIED as i32)
-    {
-        created = create(CREATE_UNICODE_ENVIRONMENT);
-    }
     if created == 0 {
         return Err(io::Error::last_os_error());
     }
-    unsafe {
-        AllowSetForegroundWindow(process.dwProcessId);
-        CloseHandle(process.hThread);
-        CloseHandle(process.hProcess);
-    }
+    Ok(Started {
+        process: Handle::new(process.hProcess)?,
+        thread: Handle::new(process.hThread)?,
+        id: process.dwProcessId,
+    })
+}
+
+/// Starts `gputw-mcp.exe --keys`.
+pub fn open_manager() -> io::Result<()> {
+    let launcher = env::current_exe()?;
+    // Leave the MCP client's job if it allows that, so closing the client (which may kill
+    // its job) does not close the manager window too.
+    let started = match create(&launcher, "--keys", None, CREATE_BREAKAWAY_FROM_JOB) {
+        Err(error) if error.raw_os_error() == Some(ERROR_ACCESS_DENIED as i32) => {
+            create(&launcher, "--keys", None, 0)
+        }
+        result => result,
+    }?;
+    unsafe { AllowSetForegroundWindow(started.id) };
     Ok(())
 }
 
@@ -114,7 +136,11 @@ pub fn act(action: NoticeAction) {
             let _ = open_manager();
         }
         NoticeAction::Status => open_url(&status_url(lang::content_lang())),
-        NoticeAction::Download => open_url(DOWNLOAD_URL),
+        NoticeAction::Download => {
+            if !install::is_supported() || install::open_updater().is_err() {
+                open_url(DOWNLOAD_URL);
+            }
+        }
     }
 }
 
