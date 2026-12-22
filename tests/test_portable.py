@@ -332,7 +332,6 @@ class KeyManagementTests(unittest.TestCase):
         shutil.rmtree(
             Path(os.environ["LOCALAPPDATA"]) / "GPUtw-MCP" / self.instance, ignore_errors=True
         )
-        delete_registry_tree(f"Software\\GPUtw-MCP\\Instances\\{self.instance}")
 
     def add_key(self, name, *options):
         secret = f"gputw_live_{uuid4().hex}"

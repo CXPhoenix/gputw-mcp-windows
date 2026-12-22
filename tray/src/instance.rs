@@ -1,5 +1,5 @@
-//! `GPUTW_MCP_INSTANCE` names an isolated test group. Shared names, files, credentials and
-//! registry entries carry it so tests never touch the interactive user's state.
+//! `GPUTW_MCP_INSTANCE` names an isolated test group. Shared names, files and credentials
+//! carry it so tests never touch the interactive user's state.
 
 use std::env;
 use std::io;

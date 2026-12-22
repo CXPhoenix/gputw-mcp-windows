@@ -85,4 +85,4 @@ gputw-mcp-cli [--json] <command>
 
 ### 연결 {#connections}
 
-`connections`는 활성 연결을 나열합니다. 프로세스 ID, 클라이언트, 키, 키를 가져온 위치, 연결이 시작된 시각을 표시합니다.
+`connections`는 현재 Windows 세션의 활성 연결을 나열합니다. 프로세스 ID, 클라이언트, 키, 키를 가져온 위치, 연결이 시작된 시각을 표시합니다.

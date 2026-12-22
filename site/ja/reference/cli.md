@@ -85,4 +85,4 @@ gputw-mcp-cli [--json] <command>
 
 ### 接続 {#connections}
 
-`connections` は現在の接続を一覧表示します。プロセス ID、クライアント、キー、キーの取得元、接続の開始時刻を表示します。
+`connections` は、現在の Windows セッションで有効な接続を一覧表示します。プロセス ID、クライアント、キー、キーの取得元、接続の開始時刻を表示します。

@@ -85,4 +85,4 @@ gputw-mcp.exe --stdio [--key <name>] | --keys | --version | --check-updates
 
 ### 連線 {#connections}
 
-`connections` 列出使用中的連線：行程 ID、用戶端、金鑰、金鑰來源，以及連線開始的時間。
+`connections` 列出目前 Windows 工作階段中使用中的連線：行程 ID、用戶端、金鑰、金鑰來源，以及連線開始的時間。

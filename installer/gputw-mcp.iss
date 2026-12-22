@@ -99,6 +99,11 @@ Type: filesandordirs; Name: "{app}\skill"; Check: IsPackageFolder
 Type: files; Name: "{autoprograms}\GPUtw MCP Manager{#Suffix}.lnk"
 Type: files; Name: "{autoprograms}\GPUtw MCP 管理{#Suffix}.lnk"
 
+[Dirs]
+; The launcher's data folder (tray/src/data.rs). When a packaged (MSIX) AI tool is the first
+; to create it, Windows can redirect it to a copy that nothing outside that tool sees.
+Name: "{localappdata}\GPUtw-MCP"
+
 [Files]
 Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 

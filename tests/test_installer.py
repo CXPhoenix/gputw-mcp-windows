@@ -115,9 +115,6 @@ class InstallerTests(unittest.TestCase):
             return None
 
     def connect(self, instance):
-        self.addCleanup(
-            portable.delete_registry_tree, f"Software\\GPUtw-MCP\\Instances\\{instance}"
-        )
         session = portable.Session(instance, exe=self.app / "gputw-mcp.exe")
         self.addCleanup(session.cleanup)
         session.initialize()
