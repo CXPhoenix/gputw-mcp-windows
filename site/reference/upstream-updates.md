@@ -1,8 +1,8 @@
 # Upstream updates
 
-The launcher checks for stable releases in the background while MCP is connected, at most once per day per Windows user. It displays a notification for a newer GitHub release or MCP npm package. The packaged server remains in service until you build and deploy an updated archive.
+The launcher checks for stable releases in the background while MCP is connected, at most once per day per Windows user. It displays a notification for a newer GitHub release or MCP npm package. The packaged server remains in service until you build and deploy an updated package.
 
-To check both sources from the extracted folder, run:
+To check both sources from the program folder, run:
 
 ```powershell
 & .\gputw-mcp.exe --check-updates | ConvertFrom-Json

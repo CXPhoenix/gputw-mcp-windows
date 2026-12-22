@@ -17,7 +17,7 @@ See the [GPUtw MCP documentation](https://gputw.ai/zh-TW/docs/ai-assistant) for 
 
 ## The package {#the-package}
 
-The build produces `dist/GPUtw-MCP`, which contains `gputw-mcp.exe` and `gputw-mcp-cli.exe`, and `dist/GPUtw-MCP-windows-x64.zip`. The package also contains:
+The build produces `dist/GPUtw-MCP`, which contains `gputw-mcp.exe` and `gputw-mcp-cli.exe`, and `dist/GPUtw-MCP-windows-x64.zip`. The installer, `GPUtw-MCP-windows-x64-setup.exe`, holds the same files as the ZIP. The package also contains:
 
 - the official GPUtw MCP server and the Node.js runtime it uses,
 - `skill\`, the Skill files pinned in `upstream.json`,

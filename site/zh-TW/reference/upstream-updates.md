@@ -2,7 +2,7 @@
 
 MCP 連線期間，啟動器會在背景檢查正式版本，每個 Windows 使用者每天最多一次。GitHub 有較新的發行版本或 npm 有較新的 MCP 套件時，會顯示通知。在你建置並部署更新的封包之前，會繼續使用封包內的伺服器。
 
-在解壓縮後的資料夾執行以下命令，可立即檢查兩個來源：
+在程式資料夾執行以下命令，可立即檢查兩個來源：
 
 ```powershell
 & .\gputw-mcp.exe --check-updates | ConvertFrom-Json

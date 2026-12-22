@@ -1,6 +1,6 @@
 # Security notes
 
-- Keep the `GPUtw-MCP` folder somewhere only you can write to. Anyone who can change the folder can replace the launcher or the bundled Node.js.
+- Keep the `GPUtw-MCP` folder somewhere only you can write to. Anyone who can change the folder can replace the launcher or the bundled Node.js. The installer's default folder is inside your own Windows profile.
 - The launcher removes `NODE_OPTIONS`, `NODE_PATH`, `NODE_COMPILE_CACHE`, and `NODE_TLS_REJECT_UNAUTHORIZED` before it starts the official MCP. On networks with a custom certificate authority, use `NODE_EXTRA_CA_CERTS`.
 - `gputw-mcp.exe` and `gputw-mcp-cli.exe` load run-time DLLs from System32 only. They refuse command-line arguments that contain an API key, and they show only the last four characters of a key.
 - Skill installation writes only to `.claude\skills\gputw\`, `.claude\commands\gputw-*.md` and `.agents\skills\gputw\` inside the chosen project. It refuses symbolic links and junctions, and checks every packaged Skill file against the SHA-256 pinned in `upstream.json`.

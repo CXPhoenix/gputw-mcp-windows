@@ -10,6 +10,17 @@ python -m unittest discover -s tests -v
 
 빌드 결과물은 `gputw-mcp.exe`와 `gputw-mcp-cli.exe`가 들어 있는 `dist/GPUtw-MCP`와 `dist/GPUtw-MCP-windows-x64.zip`입니다.
 
+## 설치 프로그램 {#installer}
+
+설치 프로그램을 빌드하려면 [Inno Setup 6](https://jrsoftware.org/isinfo.php)이 필요하며, `winget install --id JRSoftware.InnoSetup -e`로 설치할 수 있습니다. 먼저 패키지를 빌드하세요. `package-installer.ps1`이 완성된 ZIP으로 `dist/GPUtw-MCP-windows-x64-setup.exe`를 만듭니다.
+
+```powershell
+.\package-installer.ps1
+python -m unittest discover -s tests -p test_installer.py -v
+```
+
+설치 프로그램 테스트는 독립된 테스트 그룹용 설치 프로그램을 따로 빌드합니다. 이를 사용해 현재 Windows 계정에서 MCP 연결이 있을 때와 없을 때의 설치, 업데이트, 제거를 확인합니다.
+
 ## 데스크톱 통합 테스트 {#desktop-integration-test}
 
 데스크톱 통합 테스트에는 Python 3.10 이상과, 파일 탐색기가 실행 중인 대화형 Windows 세션이 필요합니다. 이 테스트는 MCP 초기화, 알림 영역 아이콘 등록, 여러 클라이언트를 사용한 종료, 재연결을 확인하고, 독립된 테스트 그룹에서 이름 있는 키도 확인합니다. 임시 프로젝트에서 Skill 설치, 수정, 업데이트도 수행합니다.

@@ -13,6 +13,7 @@ export const REPO_URL = `https://github.com/${REPO}`
 export const BASE = process.env.DOCS_BASE || '/gputw-mcp-windows/'
 export const SITE_URL = (process.env.DOCS_SITE_URL || 'https://cxphoenix.github.io') + BASE
 export const ZIP_NAME = 'GPUtw-MCP-windows-x64.zip'
+export const SETUP_NAME = 'GPUtw-MCP-windows-x64-setup.exe'
 
 export * from './shared.mjs'
 import { SECTIONS } from './shared.mjs'

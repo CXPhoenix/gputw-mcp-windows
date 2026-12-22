@@ -16,8 +16,8 @@ GPUtw 공식 MCP 서버를 Windows에서 실행하는 포터블 런처입니다.
 
 ## 빠른 시작
 
-1. `GPUtw-MCP-windows-x64.zip`의 압축을 풉니다. 파일을 옮길 때는 `GPUtw-MCP` 폴더 전체를 옮기세요.
-2. 압축을 푼 폴더에서 PowerShell을 열고 다음 명령으로 Codex에 런처를 등록합니다.
+1. [최신 릴리스](https://github.com/CXPhoenix/gputw-mcp-windows/releases/latest)에서 `GPUtw-MCP-windows-x64-setup.exe`를 다운로드해 실행합니다. 현재 Windows 계정용으로 `%LOCALAPPDATA%\Programs\GPUtw-MCP`에 설치되며 관리자 권한이 필요 없습니다. 포터블 버전을 쓰려면 대신 `GPUtw-MCP-windows-x64.zip`의 압축을 풀고, 파일을 옮길 때는 `GPUtw-MCP` 폴더 전체를 옮기세요.
+2. 그 폴더에서 PowerShell을 열고 다음 명령으로 Codex에 런처를 등록합니다.
 
    ```powershell
    codex mcp add gputw -- (Join-Path $PWD 'gputw-mcp.exe') --stdio

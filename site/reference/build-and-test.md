@@ -10,6 +10,17 @@ python -m unittest discover -s tests -v
 
 The build produces `dist/GPUtw-MCP`, which contains `gputw-mcp.exe` and `gputw-mcp-cli.exe`, and `dist/GPUtw-MCP-windows-x64.zip`.
 
+## Installer {#installer}
+
+The installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php), which `winget install --id JRSoftware.InnoSetup -e` installs. Build the package first: `package-installer.ps1` wraps the finished ZIP and writes `dist/GPUtw-MCP-windows-x64-setup.exe`.
+
+```powershell
+.\package-installer.ps1
+python -m unittest discover -s tests -p test_installer.py -v
+```
+
+The installer test builds a separate installer for an isolated test group. It installs, updates and removes it under your Windows account, with and without live MCP connections.
+
 ## Desktop integration test {#desktop-integration-test}
 
 The desktop integration test needs Python 3.10+ and an interactive Windows session with Explorer running. It checks MCP initialization, tray registration, multi-client shutdown, reconnection, and named keys in an isolated test group. It also installs, changes and updates the Skill in a temporary project.

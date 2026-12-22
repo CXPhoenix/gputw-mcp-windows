@@ -5,7 +5,7 @@
 - `gputw-mcp.exe`는 클라이언트에 MCP를 제공하고 GPUtw MCP Manager를 엽니다.
 - `gputw-mcp-cli.exe`는 키와 Skill을 관리하는 콘솔 도구입니다.
 
-압축을 푼 `GPUtw-MCP` 폴더에서 실행하세요.
+프로그램 폴더에서 실행하세요. 설치 프로그램을 사용했다면 `%LOCALAPPDATA%\Programs\GPUtw-MCP`, ZIP을 사용했다면 압축을 푼 `GPUtw-MCP` 폴더입니다.
 
 ## gputw-mcp.exe {#gputw-mcp-exe}
 
