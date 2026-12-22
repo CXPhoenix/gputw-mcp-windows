@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "product": "gputw-mcp-windows",
+  "version": "0.5.1",
+  "installer": {
+    "name": "GPUtw-MCP-windows-x64-setup.exe",
+    "size": 24845468,
+    "sha256": "fa48da32e60075fee907a329425144607ef2c5e77de106d96fb22cf1b6b9fe6c"
+  }
+}

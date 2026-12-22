@@ -25,5 +25,6 @@ pub mod sha256;
 pub mod skill;
 pub mod text;
 pub mod tray;
+pub mod update;
 pub mod updates;
 pub mod win;
