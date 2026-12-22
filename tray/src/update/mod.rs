@@ -4,6 +4,7 @@
 //! and a signature over the exact bytes of that file. The signature is checked before
 //! anything in the file is read.
 
+pub mod download;
 pub mod manifest;
 pub mod signature;
 
