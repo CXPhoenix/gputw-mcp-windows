@@ -17,14 +17,27 @@ GPUtw 官方 MCP 的 Windows 可攜啟動器。Rust 程式會在 MCP 用戶端�
 ## 快速開始
 
 1. 從[最新發行版本](https://github.com/CXPhoenix/gputw-mcp-windows/releases/latest)下載並執行 `GPUtw-MCP-windows-x64-setup.exe`。它會安裝到 `%LOCALAPPDATA%\Programs\GPUtw-MCP`，只供目前的 Windows 帳號使用，不需要系統管理員權限。若要使用可攜版，請改為解壓縮 `GPUtw-MCP-windows-x64.zip`，並保留完整的 `GPUtw-MCP` 資料夾。
-2. 在該資料夾開啟 PowerShell，將啟動器登錄到 Codex。
+2. 在該資料夾開啟 PowerShell，將啟動器登錄到你使用的 AI 工具。
+
+   Codex：
 
    ```powershell
-   codex mcp add gputw -- (Join-Path $PWD 'gputw-mcp.exe') --stdio
-   codex mcp get gputw
+   codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
    ```
 
-3. 重新開啟 Codex，請它透過 `list-gpus` 查詢公開 GPU 目錄。若使用其他支援 stdio 的 MCP 用戶端，請將命令設為 `gputw-mcp.exe` 的完整路徑，並加上 `--stdio` 參數。
+   Claude Code：
+
+   ```powershell
+   claude mcp add --scope user gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+   ```
+
+   Antigravity CLI（`agy`）：
+
+   ```powershell
+   agy mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+   ```
+
+3. 重新開啟 AI 工具，請它透過 `list-gpus` 查詢公開 GPU 目錄。若使用其他支援 stdio 的 MCP 用戶端，請將命令設為 `gputw-mcp.exe` 的完整路徑，並加上 `--stdio` 參數。
 
 ## 使用文件
 

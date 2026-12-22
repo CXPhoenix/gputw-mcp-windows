@@ -35,7 +35,7 @@ If you used the portable ZIP before, register the installed launcher with your A
 Open **Settings** > **Apps** > **Installed apps** in Windows and uninstall **GPUtw MCP for Windows**. Some things stay behind:
 
 - Your named keys and the Skill copies in your projects. To delete the keys too, remove them in GPUtw MCP Manager first.
-- The registration in your AI tools. For Codex, remove it with `codex mcp remove gputw`.
+- The registration in your AI tools. Remove it with `codex mcp remove gputw`, `claude mcp remove --scope user gputw` or `agy mcp remove gputw`.
 - The launcher's own data in `%LOCALAPPDATA%\GPUtw-MCP`: key names and dates, the list of Skill projects and cached status. You can delete this folder once the keys are removed.
 
 ## Register with your AI tool {#register-with-your-ai-tool}
@@ -46,14 +46,31 @@ GPUtw MCP Manager shows the registration command under **Connect to AI tool…**
 cd "$env:LOCALAPPDATA\Programs\GPUtw-MCP"
 ```
 
-Then register the launcher with Codex:
+Then register the launcher with the AI tool you use.
+
+Codex:
 
 ```powershell
-codex mcp add gputw -- (Join-Path $PWD 'gputw-mcp.exe') --stdio
-codex mcp get gputw
+codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
 ```
 
-Restart Codex and ask it to query the public GPU catalog with `list-gpus`.
+Claude Code:
+
+```powershell
+claude mcp add --scope user gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+```
+
+Antigravity CLI (`agy`):
+
+```powershell
+agy mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+```
+
+To check the registration, run `codex mcp get gputw`, `claude mcp get gputw` or `agy mcp list`.
+
+Claude Code does not replace an existing registration. To change the path or the key, run `claude mcp remove --scope user gputw` first, then register again. `--scope user` makes the server available in every folder.
+
+Restart the AI tool and ask it to query the public GPU catalog with `list-gpus`.
 
 For another stdio MCP client, use the absolute path to `gputw-mcp.exe` as the command and `--stdio` as its argument.
 

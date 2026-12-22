@@ -3,7 +3,7 @@
 use crate::gui::copy_text;
 use crate::gui::form::{run_modal, Controls, Form};
 use crate::keys::name::KeyName;
-use crate::mcp_config::{codex_command, json_config};
+use crate::mcp_config::Client;
 use crate::text::t;
 use std::path::Path;
 use windows_sys::Win32::Foundation::HWND;
@@ -20,7 +20,6 @@ const COMMAND: i32 = 305;
 const MESSAGE: i32 = 306;
 const COPY: i32 = 307;
 const WIDTH: i32 = 560;
-const JSON_CLIENT: usize = 1;
 
 struct Connect<'a> {
     keys: &'a [KeyName],
@@ -35,15 +34,41 @@ impl Connect<'_> {
             .selected(KEY)
             .and_then(|index| index.checked_sub(1))
             .and_then(|index| self.keys.get(index));
-        if ui.selected(CLIENT) == Some(JSON_CLIENT) {
-            serde_json::to_string_pretty(&json_config(self.launcher, key)).unwrap_or_default()
-        } else {
-            codex_command(self.launcher, key)
-        }
+        client(ui).registration(self.launcher, key)
     }
 
     fn refresh(&self, ui: &Controls) {
         ui.set_text(COMMAND, &self.command_text(ui).replace('\n', "\r\n"));
+        let message = if self.in_temp {
+            t().banner_temp
+        } else {
+            hint(client(ui))
+        };
+        ui.set_text(MESSAGE, message);
+    }
+}
+
+fn client(ui: &Controls) -> Client {
+    ui.selected(CLIENT)
+        .and_then(|index| Client::ALL.get(index).copied())
+        .unwrap_or(Client::Codex)
+}
+
+fn label(client: Client) -> &'static str {
+    let text = t();
+    match client {
+        Client::Codex => text.client_codex,
+        Client::Claude => text.client_claude,
+        Client::Agy => text.client_agy,
+        Client::Json => text.client_json,
+    }
+}
+
+/// Claude Code refuses to replace a registration; the other clients overwrite it.
+fn hint(client: Client) -> &'static str {
+    match client {
+        Client::Claude => t().connect_claude_hint,
+        _ => "",
     }
 }
 
@@ -67,7 +92,7 @@ impl Form for Connect<'_> {
         ui.label(KEY_LABEL, text.connect_key_label, (16, 18, 100, 20));
         ui.combo(KEY, (124, 14, WIDTH - 140, 24), &keys, selected);
         ui.label(CLIENT_LABEL, text.connect_client_label, (16, 52, 100, 20));
-        let clients = [text.client_codex.to_owned(), text.client_json.to_owned()];
+        let clients = Client::ALL.map(|client| label(client).to_owned());
         ui.combo(CLIENT, (124, 48, WIDTH - 140, 24), &clients, 0);
         ui.label(
             COMMAND_LABEL,
@@ -80,11 +105,7 @@ impl Form for Connect<'_> {
             (16, 108, WIDTH - 32, 110),
             (ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL) as u32 | WS_VSCROLL,
         );
-        ui.label(
-            MESSAGE,
-            if self.in_temp { text.banner_temp } else { "" },
-            (16, 226, WIDTH - 32, 36),
-        );
+        ui.label(MESSAGE, "", (16, 226, WIDTH - 32, 36));
         ui.button(
             COPY,
             text.button_copy,
@@ -111,7 +132,8 @@ impl Form for Connect<'_> {
             && !self.in_temp
             && copy_text(ui.window, &self.command_text(ui))
         {
-            ui.set_text(MESSAGE, t().copied);
+            let message = format!("{} {}", t().copied, hint(client(ui)));
+            ui.set_text(MESSAGE, message.trim_end());
         }
         None
     }

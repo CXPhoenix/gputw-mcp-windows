@@ -26,7 +26,7 @@ The **Keys** tab lists every named key with its default mark, expiry date, statu
 
 ## Connect an AI tool {#connect-an-ai-tool}
 
-Choose **Connect to AI tool…** to copy a registration command for Codex (PowerShell) or a JSON configuration. Pick a named key, or the default key (no `--key`). The command names the key and never contains it.
+Choose **Connect to AI tool…** to copy a PowerShell registration command for Codex, Claude Code or Antigravity CLI (`agy`), or a JSON configuration for other tools. Pick a named key, or the default key (no `--key`). The command names the key and never contains it.
 
 <figure class="doc-figure">
 
@@ -43,6 +43,8 @@ From PowerShell, use `gputw-mcp-cli.exe` instead:
 .\gputw-mcp-cli.exe key add school --default
 codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio --key school
 ```
+
+For another AI tool, `key command school --client claude` or `--client agy` prints its registration command. If Claude Code already has a `gputw` registration, run `claude mcp remove --scope user gputw` first.
 
 `key add` asks for the key without echoing it. See [Command line](../reference/cli) for every command.
 

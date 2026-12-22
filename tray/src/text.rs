@@ -44,7 +44,7 @@ texts! {
     use_cli: "金鑰與 Skill 指令請改用同一個資料夾裡的 gputw-mcp-cli.exe，例如：\ngputw-mcp-cli key list", "Run key and skill commands with gputw-mcp-cli.exe from the same folder, for example:\ngputw-mcp-cli key list";
     cli_no_stdio: "gputw-mcp-cli.exe 不提供 MCP 連線。請在 MCP 用戶端把命令設為 gputw-mcp.exe，參數為 --stdio。", "gputw-mcp-cli.exe does not serve MCP. Set the MCP client command to gputw-mcp.exe with the --stdio argument.";
     gui_usage: "用法：gputw-mcp.exe --stdio [--key <名稱>] | --keys | --version | --check-updates", "Usage: gputw-mcp.exe --stdio [--key <name>] | --keys | --version | --check-updates";
-    cli_usage: "用法：gputw-mcp-cli [--json] <指令>\n\n  key list [--check]\n  key add <名稱> [--expires <yyyy-mm-dd>|never] [--default] [--stdin] [--no-check]\n  key rotate <名稱> [--expires <yyyy-mm-dd>|never] [--default] [--stdin] [--no-check]\n  key rename <舊名稱> <新名稱>\n  key remove <名稱> [--yes]\n  key default [<名稱>|--clear]\n  key check [<名稱>|--all]\n  key expires <名稱> <yyyy-mm-dd>|never\n  key command [<名稱>] [--client codex|json]\n  key resolve [--key <名稱>]\n  key import-env [--name <名稱>] [--remove-env] [--no-check]\n  skill install <專案資料夾> [--agent claude,codex,gemini]\n  skill update <專案資料夾> [--force <檔案>]… [--force-all] [--downgrade]\n  skill update --all [--force-all]\n  skill status [<專案資料夾>]\n  skill diff <專案資料夾> [<檔案>]\n  skill pin <專案資料夾>\n  skill unpin <專案資料夾>\n  skill list\n  connections\n  --version", "Usage: gputw-mcp-cli [--json] <command>\n\n  key list [--check]\n  key add <name> [--expires <yyyy-mm-dd>|never] [--default] [--stdin] [--no-check]\n  key rotate <name> [--expires <yyyy-mm-dd>|never] [--default] [--stdin] [--no-check]\n  key rename <old-name> <new-name>\n  key remove <name> [--yes]\n  key default [<name>|--clear]\n  key check [<name>|--all]\n  key expires <name> <yyyy-mm-dd>|never\n  key command [<name>] [--client codex|json]\n  key resolve [--key <name>]\n  key import-env [--name <name>] [--remove-env] [--no-check]\n  skill install <project-folder> [--agent claude,codex,gemini]\n  skill update <project-folder> [--force <file>]… [--force-all] [--downgrade]\n  skill update --all [--force-all]\n  skill status [<project-folder>]\n  skill diff <project-folder> [<file>]\n  skill pin <project-folder>\n  skill unpin <project-folder>\n  skill list\n  connections\n  --version";
+    cli_usage: "用法：gputw-mcp-cli [--json] <指令>\n\n  key list [--check]\n  key add <名稱> [--expires <yyyy-mm-dd>|never] [--default] [--stdin] [--no-check]\n  key rotate <名稱> [--expires <yyyy-mm-dd>|never] [--default] [--stdin] [--no-check]\n  key rename <舊名稱> <新名稱>\n  key remove <名稱> [--yes]\n  key default [<名稱>|--clear]\n  key check [<名稱>|--all]\n  key expires <名稱> <yyyy-mm-dd>|never\n  key command [<名稱>] [--client codex|claude|agy|json]\n  key resolve [--key <名稱>]\n  key import-env [--name <名稱>] [--remove-env] [--no-check]\n  skill install <專案資料夾> [--agent claude,codex,gemini]\n  skill update <專案資料夾> [--force <檔案>]… [--force-all] [--downgrade]\n  skill update --all [--force-all]\n  skill status [<專案資料夾>]\n  skill diff <專案資料夾> [<檔案>]\n  skill pin <專案資料夾>\n  skill unpin <專案資料夾>\n  skill list\n  connections\n  --version", "Usage: gputw-mcp-cli [--json] <command>\n\n  key list [--check]\n  key add <name> [--expires <yyyy-mm-dd>|never] [--default] [--stdin] [--no-check]\n  key rotate <name> [--expires <yyyy-mm-dd>|never] [--default] [--stdin] [--no-check]\n  key rename <old-name> <new-name>\n  key remove <name> [--yes]\n  key default [<name>|--clear]\n  key check [<name>|--all]\n  key expires <name> <yyyy-mm-dd>|never\n  key command [<name>] [--client codex|claude|agy|json]\n  key resolve [--key <name>]\n  key import-env [--name <name>] [--remove-env] [--no-check]\n  skill install <project-folder> [--agent claude,codex,gemini]\n  skill update <project-folder> [--force <file>]… [--force-all] [--downgrade]\n  skill update --all [--force-all]\n  skill status [<project-folder>]\n  skill diff <project-folder> [<file>]\n  skill pin <project-folder>\n  skill unpin <project-folder>\n  skill list\n  connections\n  --version";
     status_unchecked: "未檢查", "Not checked";
     status_valid: "有效", "Valid";
     status_forbidden: "權限不足", "Missing permission";
@@ -123,7 +123,7 @@ texts! {
     probe_unreachable: "無法連線 GPUtw", "Could not reach GPUtw";
     cli_needs_default: "尚未設定預設金鑰，請指定金鑰名稱或 --all。", "No default key is set; give a key name or --all.";
     cli_expiry_set: "金鑰「{name}」的到期日：{date}", "Expiry date for “{name}”: {date}";
-    cli_unknown_client: "不支援的用戶端：{client}。請用 codex 或 json。", "Unsupported client: {client}. Use codex or json.";
+    cli_unknown_client: "不支援的用戶端：{client}。請用 codex、claude、agy 或 json。", "Unsupported client: {client}. Use codex, claude, agy or json.";
     cli_launcher_in_temp: "gputw-mcp.exe 位在暫存資料夾。請先把整個 GPUtw-MCP 資料夾解壓縮到固定位置，再登錄到 AI 工具。", "gputw-mcp.exe is in a temporary folder. Extract the whole GPUtw-MCP folder to a permanent location before registering it with an AI tool.";
     cli_resolve_named: "--stdio 現在會使用具名金鑰「{name}」（{source}）。", "--stdio would use named key “{name}” ({source}).";
     cli_resolve_unnamed: "--stdio 現在會使用：{source}。", "--stdio would use: {source}.";
@@ -192,8 +192,11 @@ texts! {
     connect_command_label: "登錄指令（不含金鑰本身）：", "Registration command (it does not contain the key):";
     button_copy: "複製", "Copy";
     copied: "已複製。", "Copied.";
+    connect_claude_hint: "如果先前登錄過，請先執行：claude mcp remove --scope user gputw", "If you registered it before, first run: claude mcp remove --scope user gputw";
     button_close: "關閉", "Close";
     client_codex: "Codex（PowerShell）", "Codex (PowerShell)";
+    client_claude: "Claude Code（PowerShell）", "Claude Code (PowerShell)";
+    client_agy: "Antigravity CLI（agy，PowerShell）", "Antigravity CLI (agy, PowerShell)";
     client_json: "JSON 設定", "JSON configuration";
     menu_platform_status: "平台狀態：{state}", "Platform status: {state}";
     platform_operational: "正常運作", "Operational";

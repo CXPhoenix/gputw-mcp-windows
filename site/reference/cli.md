@@ -38,7 +38,7 @@ gputw-mcp-cli [--json] <command>
   key default [<name>|--clear]
   key check [<name>|--all]
   key expires <name> <yyyy-mm-dd>|never
-  key command [<name>] [--client codex|json]
+  key command [<name>] [--client codex|claude|agy|json]
   key resolve [--key <name>]
   key import-env [--name <name>] [--remove-env] [--no-check]
   skill install <project-folder> [--agent claude,codex,gemini]
@@ -65,7 +65,7 @@ gputw-mcp-cli [--json] <command>
 | `key default [<name>\|--clear]` | Shows, sets or clears the default key. |
 | `key check [<name>\|--all]` | Checks keys against GPUtw. |
 | `key expires <name> <yyyy-mm-dd>\|never` | Sets or clears a key's expiry date. |
-| `key command [<name>] [--client codex\|json]` | Prints a registration command for Codex, or a JSON configuration. It names the key and never contains it. |
+| `key command [<name>] [--client codex\|claude\|agy\|json]` | Prints a registration command for Codex (the default), Claude Code or Antigravity CLI (`agy`), or a JSON configuration. It names the key and never contains it. |
 | `key resolve [--key <name>]` | Shows which key `--stdio` would use, and where it comes from. |
 | `key import-env` | Imports the `GPUTW_API_KEY` user environment variable as a named key. `--remove-env` deletes the variable afterwards. |
 

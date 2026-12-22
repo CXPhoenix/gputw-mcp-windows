@@ -35,7 +35,7 @@ Get-FileHash .\GPUtw-MCP-windows-x64-setup.exe
 在 Windows 開啟 **「設定」** > **「應用程式」** > **「已安裝的應用程式」**，解除安裝 **GPUtw MCP for Windows**。以下項目會保留：
 
 - 具名金鑰與專案中的 Skill 副本。若也要刪除金鑰，請先在「GPUtw MCP 管理」中移除。
-- AI 工具中的登錄。Codex 請執行 `codex mcp remove gputw` 移除。
+- AI 工具中的登錄。請執行 `codex mcp remove gputw`、`claude mcp remove --scope user gputw` 或 `agy mcp remove gputw` 移除。
 - 啟動器自己的資料，位於 `%LOCALAPPDATA%\GPUtw-MCP`：金鑰名稱與日期、Skill 專案清單及狀態快取。移除金鑰後即可刪除這個資料夾。
 
 ## 登錄到 AI 工具 {#register-with-your-ai-tool}
@@ -46,14 +46,31 @@ Get-FileHash .\GPUtw-MCP-windows-x64-setup.exe
 cd "$env:LOCALAPPDATA\Programs\GPUtw-MCP"
 ```
 
-接著將啟動器登錄到 Codex：
+接著將啟動器登錄到你使用的 AI 工具。
+
+Codex：
 
 ```powershell
-codex mcp add gputw -- (Join-Path $PWD 'gputw-mcp.exe') --stdio
-codex mcp get gputw
+codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
 ```
 
-重新開啟 Codex，請它透過 `list-gpus` 查詢公開 GPU 目錄。
+Claude Code：
+
+```powershell
+claude mcp add --scope user gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+```
+
+Antigravity CLI（`agy`）：
+
+```powershell
+agy mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio
+```
+
+要確認登錄結果，請執行 `codex mcp get gputw`、`claude mcp get gputw` 或 `agy mcp list`。
+
+Claude Code 不會覆寫既有的登錄。要更換路徑或金鑰時，請先執行 `claude mcp remove --scope user gputw`，再重新登錄。`--scope user` 讓所有資料夾都能使用這個伺服器。
+
+重新開啟 AI 工具，請它透過 `list-gpus` 查詢公開 GPU 目錄。
 
 若使用其他支援 stdio 的 MCP 用戶端，請將命令設為 `gputw-mcp.exe` 的完整路徑，並以 `--stdio` 作為參數。
 

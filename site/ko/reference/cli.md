@@ -38,7 +38,7 @@ gputw-mcp-cli [--json] <command>
   key default [<name>|--clear]
   key check [<name>|--all]
   key expires <name> <yyyy-mm-dd>|never
-  key command [<name>] [--client codex|json]
+  key command [<name>] [--client codex|claude|agy|json]
   key resolve [--key <name>]
   key import-env [--name <name>] [--remove-env] [--no-check]
   skill install <project-folder> [--agent claude,codex,gemini]
@@ -65,7 +65,7 @@ gputw-mcp-cli [--json] <command>
 | `key default [<name>\|--clear]` | 기본 키를 표시하거나 설정하거나 해제합니다. |
 | `key check [<name>\|--all]` | GPUtw에서 키를 확인합니다. |
 | `key expires <name> <yyyy-mm-dd>\|never` | 키의 만료일을 설정하거나 해제합니다. |
-| `key command [<name>] [--client codex\|json]` | Codex용 등록 명령 또는 JSON 구성을 출력합니다. 키 이름만 들어가고 키 자체는 절대 들어가지 않습니다. |
+| `key command [<name>] [--client codex\|claude\|agy\|json]` | Codex(기본값), Claude Code, Antigravity CLI(`agy`)용 등록 명령 또는 JSON 구성을 출력합니다. 키 이름만 들어가고 키 자체는 절대 들어가지 않습니다. |
 | `key resolve [--key <name>]` | `--stdio`가 어떤 키를 사용할지, 그 키를 어디서 가져오는지 표시합니다. |
 | `key import-env` | 사용자 환경 변수 `GPUTW_API_KEY`를 이름 있는 키로 가져옵니다. `--remove-env`를 붙이면 가져온 뒤 변수를 삭제합니다. |
 
