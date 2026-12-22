@@ -15,35 +15,80 @@ const INITIAL: [u32; 8] = [
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
 ];
 
+/// Hashes data that arrives in pieces.
+pub struct Hasher {
+    state: [u32; 8],
+    /// Less than one block that still waits for more data.
+    rest: Vec<u8>,
+    length: u64,
+}
+
+impl Default for Hasher {
+    fn default() -> Self {
+        Self {
+            state: INITIAL,
+            rest: Vec::new(),
+            length: 0,
+        }
+    }
+}
+
+impl Hasher {
+    pub fn update(&mut self, mut data: &[u8]) {
+        self.length = self.length.wrapping_add(data.len() as u64);
+        if !self.rest.is_empty() {
+            let (head, tail) = data.split_at(data.len().min(64 - self.rest.len()));
+            self.rest.extend_from_slice(head);
+            data = tail;
+            if self.rest.len() < 64 {
+                return;
+            }
+            compress(&mut self.state, &self.rest);
+            self.rest.clear();
+        }
+        let mut blocks = data.chunks_exact(64);
+        for block in &mut blocks {
+            compress(&mut self.state, block);
+        }
+        self.rest.extend_from_slice(blocks.remainder());
+    }
+
+    pub fn finish(mut self) -> [u8; 32] {
+        let bits = self.length.wrapping_mul(8);
+        let mut tail = self.rest;
+        tail.push(0x80);
+        while tail.len() % 64 != 56 {
+            tail.push(0);
+        }
+        tail.extend_from_slice(&bits.to_be_bytes());
+        for block in tail.chunks_exact(64) {
+            compress(&mut self.state, block);
+        }
+        let mut output = [0u8; 32];
+        for (bytes, word) in output.chunks_exact_mut(4).zip(self.state) {
+            bytes.copy_from_slice(&word.to_be_bytes());
+        }
+        output
+    }
+
+    pub fn finish_hex(self) -> String {
+        hex(&self.finish())
+    }
+}
+
 pub fn digest(data: &[u8]) -> [u8; 32] {
-    let mut state = INITIAL;
-    let bits = (data.len() as u64).wrapping_mul(8);
-    let mut blocks = data.chunks_exact(64);
-    for block in &mut blocks {
-        compress(&mut state, block);
-    }
-    let mut tail = blocks.remainder().to_vec();
-    tail.push(0x80);
-    while tail.len() % 64 != 56 {
-        tail.push(0);
-    }
-    tail.extend_from_slice(&bits.to_be_bytes());
-    for block in tail.chunks_exact(64) {
-        compress(&mut state, block);
-    }
-    let mut output = [0u8; 32];
-    for (bytes, word) in output.chunks_exact_mut(4).zip(state) {
-        bytes.copy_from_slice(&word.to_be_bytes());
-    }
-    output
+    let mut hasher = Hasher::default();
+    hasher.update(data);
+    hasher.finish()
 }
 
 /// Lowercase hexadecimal SHA-256.
 pub fn hex_digest(data: &[u8]) -> String {
-    digest(data)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    hex(&digest(data))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn compress(state: &mut [u32; 8], block: &[u8]) {
@@ -89,7 +134,7 @@ fn compress(state: &mut [u32; 8], block: &[u8]) {
 
 #[cfg(test)]
 mod tests {
-    use super::hex_digest;
+    use super::{hex_digest, Hasher};
 
     #[test]
     fn matches_the_fips_test_vectors() {
@@ -118,6 +163,16 @@ mod tests {
         for (index, hash) in hashes.iter().enumerate() {
             assert_eq!(hash.len(), 64);
             assert!(!hashes[index + 1..].contains(hash));
+        }
+    }
+
+    #[test]
+    fn pieces_of_any_size_give_the_same_hash() {
+        let data: Vec<u8> = (0..1_000u32).map(|n| (n % 251) as u8).collect();
+        for size in [1, 63, 64, 65, 200, 999, 1_000] {
+            let mut hasher = Hasher::default();
+            data.chunks(size).for_each(|piece| hasher.update(piece));
+            assert_eq!(hasher.finish_hex(), hex_digest(&data), "{size}");
         }
     }
 }
