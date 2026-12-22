@@ -19,7 +19,7 @@ gputw-mcp.exe --stdio [--key <name>] | --keys | --version | --check-updates
 | `--stdio --key <name>` | 上と同じですが、名前付きキー `<name>` を使います。そのキーが見つからない場合、接続は開始しません。 |
 | 引数なし、または `--keys` | GPUtw MCP Manager を開きます。 |
 | `--version` | バージョンを表示します。 |
-| `--check-updates` | GitHub と npm の公式バージョンを確認し、JSON で出力します。 |
+| `--check-updates` | このアプリの新しいバージョンの有無と、GitHub と npm の公式バージョンを確認し、JSON で出力します。 |
 
 API キーそのものを引数として渡さないでください。どちらのプログラムも受け付けません。
 

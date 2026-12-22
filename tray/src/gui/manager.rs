@@ -20,6 +20,7 @@ use crate::launch;
 use crate::mcp_config;
 use crate::platform::present::STATUS_SITE;
 use crate::text::{fill, t};
+use crate::updates::APP_VERSION;
 use crate::win::{message_box, shared, wide, window_is_ours, Handle};
 use std::cell::{Cell, RefCell};
 use std::env;
@@ -127,7 +128,7 @@ pub fn run() -> u8 {
         missed_check: Cell::new(false),
     };
     let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
-    let title = wide(t().manager_title);
+    let title = wide(&fill(t().manager_window_title, &[("version", APP_VERSION)]));
     let window = unsafe {
         CreateWindowExW(
             WS_EX_CONTROLPARENT,

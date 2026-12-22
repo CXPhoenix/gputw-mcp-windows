@@ -19,7 +19,7 @@ gputw-mcp.exe --stdio [--key <name>] | --keys | --version | --check-updates
 | `--stdio --key <name>` | 위와 같으며, 이름 있는 키 `<name>`을 사용합니다. 해당 키가 없으면 연결을 시작하지 않습니다. |
 | 인수 없음 또는 `--keys` | GPUtw MCP Manager를 엽니다. |
 | `--version` | 버전을 출력합니다. |
-| `--check-updates` | GitHub와 npm에서 공식 버전을 확인하고 JSON으로 출력합니다. |
+| `--check-updates` | 이 앱의 새 버전이 있는지와 GitHub 및 npm의 공식 버전을 확인하고 JSON으로 출력합니다. |
 
 API 키 자체를 인수로 절대 전달하지 마세요. 두 프로그램 모두 이를 거부합니다.
 

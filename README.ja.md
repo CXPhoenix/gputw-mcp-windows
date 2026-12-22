@@ -9,7 +9,7 @@
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-147d85?style=flat-square)](https://cxphoenix.github.io/gputw-mcp-windows/ja/reference/architecture)
 [![GPUtw 公式リポジトリ](https://img.shields.io/badge/Upstream-GPUtw-2555b3?style=flat-square)](https://github.com/GPUtw-ai/GPUtw-Skill/releases)
 
-GPUtw 公式 MCP サーバーを Windows で使うためのポータブルランチャーです。MCP クライアントが接続すると、Rust 製のランチャーがサーバーを起動します。通知領域のアイコンで接続状況の確認、サーバーの停止、公式リリースの確認ができます。配布ファイルには公式サーバーと、その実行に必要な Node.js を同梱しています。
+GPUtw 公式 MCP サーバーを Windows で使うためのポータブルランチャーです。MCP クライアントが接続すると、Rust 製のランチャーがサーバーを起動します。通知領域のアイコンで接続状況の確認、サーバーの停止、更新の確認ができます。配布ファイルには公式サーバーと、その実行に必要な Node.js を同梱しています。
 
 > [!IMPORTANT]
 > **非公式アプリケーションです。** 本プロジェクトは GPUtw が開発・承認・サポートしているものではなく、GPUtw 公式 MCP サーバーを Windows 向けにパッケージしたものです。GPUtw プラットフォームや MCP サーバー自体の問題は GPUtw にお問い合わせください。

@@ -1,14 +1,16 @@
 # 上游更新
 
-MCP 連線期間，啟動器會在背景檢查正式版本，每個 Windows 使用者每天最多一次。GitHub 有較新的發行版本或 npm 有較新的 MCP 套件時，會顯示通知。在你建置並部署更新的封包之前，會繼續使用封包內的伺服器。
+MCP 連線期間，啟動器會在背景檢查正式版本，每個 Windows 使用者每天最多一次。GitHub 有較新的發行版本、npm 有較新的 MCP 套件，或[本程式](../guide/notification-area#upstream-updates)有新版本時，會顯示通知。在你建置並部署更新的封包之前，會繼續使用封包內的伺服器。
 
-在程式資料夾執行以下命令，可立即檢查兩個來源：
+在程式資料夾執行以下命令，可立即檢查這三項：
 
 ```powershell
 & .\gputw-mcp.exe --check-updates | ConvertFrom-Json
 ```
 
-通知區域選單也有 **「檢查官方更新」** 和 **「官方發行紀錄」**。
+輸出中的 `app` 是本程式，`github` 是 GPUtw 官方專案，`npm` 是官方 MCP 套件。
+
+通知區域選單也有 **「檢查更新」** 和 **「官方發行紀錄」**。
 
 ## 更新封包內的版本 {#update-the-bundled-release}
 

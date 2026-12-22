@@ -7,7 +7,12 @@ use std::io::{self, Read};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// The upstream GPUtw releases this package bundles.
 pub const RELEASE_URL: &str = "https://github.com/GPUtw-ai/GPUtw-Skill/releases";
+/// This launcher's own latest release, with its installer and ZIP.
+pub const DOWNLOAD_URL: &str = "https://github.com/CXPhoenix/gputw-mcp-windows/releases/latest";
+/// The version of this launcher, as shown to the user.
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const TIMER_INTERVAL_MS: u32 = 60 * 60 * 1_000;
 const CACHE_INTERVAL: u64 = 24 * 60 * 60;
 
@@ -15,7 +20,7 @@ const CACHE_INTERVAL: u64 = 24 * 60 * 60;
 pub struct Version(u32, u32, u32);
 
 impl Version {
-    fn parse(text: &str) -> Option<Self> {
+    pub(crate) fn parse(text: &str) -> Option<Self> {
         let text = text.strip_prefix('v').unwrap_or(text);
         let (version, build) = text.split_once('+').unwrap_or((text, ""));
         if text.contains('+')
@@ -82,17 +87,20 @@ impl Source {
 }
 
 pub struct Report {
+    /// This launcher itself. `repo` and `mcp` are the upstream GPUtw releases it bundles.
+    pub app: Source,
     pub repo: Source,
     pub mcp: Source,
 }
 
 impl Report {
     pub fn is_complete(&self) -> bool {
-        self.repo.latest.is_ok() && self.mcp.latest.is_ok()
+        self.app.latest.is_ok() && self.repo.latest.is_ok() && self.mcp.latest.is_ok()
     }
 
     pub fn to_json(&self) -> Value {
         json!({
+            "app": self.app.status("v"),
             "github": self.repo.status("v"),
             "npm": self.mcp.status("")
         })
@@ -100,6 +108,7 @@ impl Report {
 }
 
 pub fn check() -> io::Result<Report> {
+    let app = app_version()?;
     let pinned = parse_json(include_bytes!("../../upstream.json"))?;
     let repo = version_field(&pinned, "repoTag")?;
     let mcp = version_field(&pinned, "mcpVersion")?;
@@ -116,6 +125,14 @@ pub fn check() -> io::Result<Report> {
         version_field(&response, field)
     };
     Ok(Report {
+        app: Source {
+            current: app,
+            latest: query(
+                "api.github.com",
+                "/repos/CXPhoenix/gputw-mcp-windows/releases/latest",
+                "tag_name",
+            ),
+        },
         repo: Source {
             current: repo,
             latest: query(
@@ -133,6 +150,11 @@ pub fn check() -> io::Result<Report> {
             ),
         },
     })
+}
+
+fn app_version() -> io::Result<Version> {
+    Version::parse(APP_VERSION)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "Not a stable launcher version"))
 }
 
 fn version_field(object: &Value, field: &str) -> io::Result<Version> {
@@ -162,6 +184,9 @@ fn get_json(host: &str, path: &str) -> io::Result<Value> {
 #[derive(Default)]
 pub struct Cache {
     last_attempt: Option<u64>,
+    /// The launcher release the last successful check found.
+    app_latest: Option<Version>,
+    app_notified: Option<Version>,
     repo_notified: Option<Version>,
     mcp_notified: Option<Version>,
 }
@@ -178,6 +203,8 @@ impl Cache {
             .unwrap_or_default();
         Self {
             last_attempt: json["lastAttempt"].as_u64(),
+            app_latest: version_field(&json, "appLatest").ok(),
+            app_notified: version_field(&json, "appNotified").ok(),
             repo_notified: version_field(&json, "repoNotified").ok(),
             mcp_notified: version_field(&json, "mcpNotified").ok(),
         }
@@ -191,16 +218,40 @@ impl Cache {
         let new_since = |available: Option<Version>, last: Option<Version>| {
             available.is_some_and(|version| last.is_none_or(|old| version > old))
         };
-        new_since(report.repo.available(), self.repo_notified)
+        new_since(report.app.available(), self.app_notified)
+            || new_since(report.repo.available(), self.repo_notified)
             || new_since(report.mcp.available(), self.mcp_notified)
     }
 
-    pub fn record(&mut self, notified: Option<&Report>) {
+    /// A newer launcher that the last successful check found, possibly in an earlier
+    /// connection. It lets the menu keep offering the download after the notification is gone.
+    pub fn known_app_update(&self) -> Option<Version> {
+        let current = app_version().ok()?;
+        self.app_latest.filter(|&version| version > current)
+    }
+
+    /// Saves a check. `notified` is whether the user was shown its report.
+    pub fn record(&mut self, report: Option<&Report>, notified: bool) {
         self.last_attempt = Some(now());
-        if let Some(report) = notified {
+        self.note(report, notified);
+        self.save();
+    }
+
+    fn note(&mut self, report: Option<&Report>, notified: bool) {
+        let Some(report) = report else {
+            return;
+        };
+        if let Ok(latest) = report.app.latest {
+            self.app_latest = Some(latest);
+        }
+        if notified {
+            self.app_notified = self.app_notified.max(report.app.available());
             self.repo_notified = self.repo_notified.max(report.repo.available());
             self.mcp_notified = self.mcp_notified.max(report.mcp.available());
         }
+    }
+
+    fn save(&self) {
         let Some(path) = cache_path() else {
             return;
         };
@@ -212,6 +263,8 @@ impl Cache {
         }
         let content = json!({
             "lastAttempt": self.last_attempt,
+            "appLatest": self.app_latest.map(|value| value.to_string()),
+            "appNotified": self.app_notified.map(|value| value.to_string()),
             "repoNotified": self.repo_notified.map(|value| value.to_string()),
             "mcpNotified": self.mcp_notified.map(|value| value.to_string()),
         });
@@ -253,7 +306,7 @@ fn is_due(last_attempt: Option<u64>, now: u64) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_due, Cache, Report, Source, Version};
+    use super::{app_version, is_due, Cache, Report, Source, Version};
     use std::io;
 
     #[test]
@@ -280,6 +333,10 @@ mod tests {
     #[test]
     fn one_source_can_notify_when_the_other_is_unavailable() {
         let report = Report {
+            app: Source {
+                current: Version(0, 5, 1),
+                latest: Ok(Version(0, 5, 1)),
+            },
             repo: Source {
                 current: Version(1, 3, 0),
                 latest: Err(io::Error::other("GitHub unavailable")),
@@ -298,5 +355,44 @@ mod tests {
         .newly_available(&report));
         assert_eq!(report.to_json()["npm"]["updateAvailable"], true);
         assert_eq!(report.to_json()["github"]["error"], "GitHub unavailable");
+    }
+
+    #[test]
+    fn a_new_launcher_release_notifies_once_and_stays_known() {
+        let current = app_version().unwrap();
+        let newer = Version(current.0, current.1, current.2 + 1);
+        let report = |latest| Report {
+            app: Source { current, latest },
+            repo: Source {
+                current: Version(1, 3, 0),
+                latest: Ok(Version(1, 3, 0)),
+            },
+            mcp: Source {
+                current: Version(1, 2, 0),
+                latest: Ok(Version(1, 2, 0)),
+            },
+        };
+        let offline = report(Err(io::Error::other("offline")));
+        let withdrawn = report(Ok(current));
+        let report = report(Ok(newer));
+        assert!(report.is_complete());
+        assert_eq!(report.to_json()["app"]["updateAvailable"], true);
+        let mut cache = Cache::default();
+        assert_eq!(cache.known_app_update(), None);
+
+        // The balloon could not be shown: offer the version, and notify at the next check.
+        cache.note(Some(&report), false);
+        assert_eq!(cache.known_app_update(), Some(newer));
+        assert!(cache.newly_available(&report));
+
+        cache.note(Some(&report), true);
+        assert!(!cache.newly_available(&report));
+        cache.note(Some(&offline), false);
+        cache.note(None, false);
+        assert_eq!(cache.known_app_update(), Some(newer));
+
+        // A withdrawn release, or having installed the new one, ends the offer.
+        cache.note(Some(&withdrawn), false);
+        assert_eq!(cache.known_app_update(), None);
     }
 }

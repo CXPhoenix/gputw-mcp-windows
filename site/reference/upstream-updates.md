@@ -1,14 +1,16 @@
 # Upstream updates
 
-The launcher checks for stable releases in the background while MCP is connected, at most once per day per Windows user. It displays a notification for a newer GitHub release or MCP npm package. The packaged server remains in service until you build and deploy an updated package.
+The launcher checks for stable releases in the background while MCP is connected, at most once per day per Windows user. It displays a notification for a newer GitHub release or MCP npm package, and for a newer version of [this app](../guide/notification-area#upstream-updates). The packaged server remains in service until you build and deploy an updated package.
 
-To check both sources from the program folder, run:
+To check all three from the program folder, run:
 
 ```powershell
 & .\gputw-mcp.exe --check-updates | ConvertFrom-Json
 ```
 
-The notification-area menu also has **Check upstream updates** and **Upstream release notes**.
+In the output, `app` is this app, `github` the official GPUtw project and `npm` the official MCP package.
+
+The notification-area menu also has **Check for updates** and **Upstream release notes**.
 
 ## Update the bundled release {#update-the-bundled-release}
 

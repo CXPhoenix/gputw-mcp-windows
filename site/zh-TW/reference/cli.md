@@ -19,7 +19,7 @@ gputw-mcp.exe --stdio [--key <name>] | --keys | --version | --check-updates
 | `--stdio --key <name>` | 同上，並使用具名金鑰 `<name>`。找不到該金鑰時，連線會拒絕啟動。 |
 | 不帶參數，或 `--keys` | 開啟「GPUtw MCP 管理」。 |
 | `--version` | 印出版本。 |
-| `--check-updates` | 檢查 GitHub 和 npm 上的官方版本，並以 JSON 印出。 |
+| `--check-updates` | 檢查本程式是否有新版本，以及 GitHub 和 npm 上的官方版本，並以 JSON 印出。 |
 
 一律不要把金鑰本身當成參數傳入：兩個程式都會拒絕。
 

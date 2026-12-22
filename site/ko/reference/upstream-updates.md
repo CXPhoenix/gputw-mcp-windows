@@ -1,14 +1,16 @@
 # 공식 업데이트
 
-MCP가 연결된 동안 런처는 Windows 사용자별로 하루에 최대 한 번 안정 릴리스를 백그라운드에서 확인합니다. GitHub 릴리스나 npm의 MCP 패키지에 새 버전이 나오면 알림을 표시합니다. 업데이트된 패키지를 빌드하고 배포할 때까지는 패키지에 포함된 서버가 계속 실행됩니다.
+MCP가 연결된 동안 런처는 Windows 사용자별로 하루에 최대 한 번 안정 릴리스를 백그라운드에서 확인합니다. GitHub 릴리스, npm의 MCP 패키지 또는 [이 앱](../guide/notification-area#upstream-updates)의 새 버전이 나오면 알림을 표시합니다. 업데이트된 패키지를 빌드하고 배포할 때까지는 패키지에 포함된 서버가 계속 실행됩니다.
 
-두 곳의 공식 버전을 확인하려면 프로그램 폴더에서 다음 명령을 실행합니다.
+이 세 가지를 바로 확인하려면 프로그램 폴더에서 다음 명령을 실행합니다.
 
 ```powershell
 & .\gputw-mcp.exe --check-updates | ConvertFrom-Json
 ```
 
-알림 영역 메뉴에도 **Check upstream updates**와 **Upstream release notes**가 있습니다.
+출력에서 `app`은 이 앱, `github`는 GPUtw 공식 프로젝트, `npm`은 공식 MCP 패키지입니다.
+
+알림 영역 메뉴에도 **Check for updates**와 **Upstream release notes**가 있습니다.
 
 ## 번들 버전 업데이트 {#update-the-bundled-release}
 

@@ -19,7 +19,7 @@ gputw-mcp.exe --stdio [--key <name>] | --keys | --version | --check-updates
 | `--stdio --key <name>` | Same, with the named key `<name>`. The connection refuses to start if that key is missing. |
 | no arguments, or `--keys` | Opens GPUtw MCP Manager. |
 | `--version` | Prints the version. |
-| `--check-updates` | Checks the official GitHub and npm versions and prints JSON. |
+| `--check-updates` | Checks for a newer version of this app and the official GitHub and npm versions, and prints JSON. |
 
 Never pass an API key itself as an argument: both programs refuse it.
 

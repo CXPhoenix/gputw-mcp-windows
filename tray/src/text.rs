@@ -27,18 +27,24 @@ macro_rules! texts {
 texts! {
     tray_connected: "MCP 已連線", "MCP connected";
     tray_connecting: "MCP 連線中", "MCP connecting";
-    menu_check_updates: "檢查官方更新", "Check upstream updates";
+    menu_check_updates: "檢查更新", "Check for updates";
     menu_release_notes: "官方發行紀錄", "Upstream release notes";
+    menu_app_version: "GPUtw MCP for Windows {version}", "GPUtw MCP for Windows {version}";
+    menu_app_update: "下載新版 {latest}（目前版本 {version}）…", "Download version {latest} (current: {version})…";
     menu_exit: "關閉 GPUtw MCP", "Stop GPUtw MCP";
-    update_check_failed: "無法檢查官方更新", "Could not check upstream updates";
+    update_check_failed: "無法檢查更新", "Could not check for updates";
     update_try_later: "請稍後再試。", "Try again later.";
     update_pins_unreadable: "無法讀取套件內的版本資料。", "Could not read the bundled version data.";
+    update_app_available: "GPUtw MCP for Windows 有新版本", "New version of GPUtw MCP for Windows";
+    update_app_click: "點選這則通知以開啟下載頁。", "Click this notification to open the download page.";
     update_available: "GPUtw 有官方更新", "GPUtw upstream update available";
-    update_versions: "GPUtw 官方版本", "GPUtw upstream versions";
+    update_versions: "版本資訊", "Version information";
+    update_app_label: "本程式", "This app";
     update_repo_label: "官方專案", "Official project";
     update_mcp_label: "官方 MCP", "Official MCP";
     update_latest: "{label} {version}（最新版）", "{label} {version} (latest)";
     update_newer: "{label} {version}，上游 {latest}", "{label} {version}, upstream {latest}";
+    update_app_newer: "{label} {version}，最新發行版本 {latest}", "{label} {version}, latest release {latest}";
     update_unknown: "{label} {version}，無法查詢", "{label} {version}, could not check";
     secret_argument: "金鑰不能放在命令列參數。請改用 gputw-mcp-cli key add <名稱>，或在「GPUtw MCP 管理」新增金鑰。", "Do not pass an API key as a command-line argument. Use gputw-mcp-cli key add <name>, or add the key in GPUtw MCP Manager.";
     use_cli: "金鑰與 Skill 指令請改用同一個資料夾裡的 gputw-mcp-cli.exe，例如：\ngputw-mcp-cli key list", "Run key and skill commands with gputw-mcp-cli.exe from the same folder, for example:\ngputw-mcp-cli key list";
@@ -132,6 +138,7 @@ texts! {
     cli_imported_default: "它也成為預設金鑰。", "It is now also the default key.";
     cli_env_removed: "已刪除使用者環境變數 GPUTW_API_KEY。已開啟的程式可能仍保有舊值，重新開啟後生效。", "Deleted the GPUTW_API_KEY user environment variable. Programs that are already open may keep the old value until restarted.";
     manager_title: "GPUtw MCP 管理", "GPUtw MCP Manager";
+    manager_window_title: "GPUtw MCP 管理 {version}", "GPUtw MCP Manager {version}";
     tab_keys: "金鑰", "Keys";
     keys_intro: "金鑰只存放在這台電腦的 Windows 認證管理員。MCP 用戶端用 --key <名稱> 選擇具名金鑰；沒有指定時使用預設金鑰。", "Keys are stored only in Windows Credential Manager on this computer. MCP clients pick a named key with --key <name>, or use the default key.";
     keys_help_link: "<a>如何取得金鑰</a>", "<a>How to get an API key</a>";

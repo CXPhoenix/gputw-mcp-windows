@@ -33,7 +33,8 @@ MCP 클라이언트가 연결되어 있는 동안 GPUtw MCP는 Windows 알림 �
 | **Platform status: …** | GPUtw 플랫폼이 정상인지, 성능이 저하되었는지, 장애가 있는지 보여 줍니다. 상태 페이지를 엽니다. |
 | **Platform announcements (N)** | 게시 중인 GPUtw 플랫폼 공지를 나열합니다. 각 항목은 상태 페이지를 엽니다. |
 | **Stop GPUtw MCP** | 이 패키지가 시작한 로컬 MCP 세션을 모두 종료하고 아이콘을 제거합니다. 클라우드 GPU 인스턴스는 계속 실행됩니다. |
-| **Check upstream updates** | GitHub와 npm에서 공식 버전을 즉시 확인합니다. |
+| **GPUtw MCP for Windows …** | 사용 중인 버전을 표시합니다. 새 버전이 나오면 **Download version …** 항목으로 바뀌며, 클릭하면 다운로드 페이지를 엽니다. |
+| **Check for updates** | 이 앱의 최신 버전과 GitHub 및 npm의 공식 버전을 즉시 확인합니다. |
 | **Upstream release notes** | GPUtw GitHub Releases 페이지를 엽니다. |
 
 메뉴와 알림은 Windows 표시 언어가 번체 중국어이면 번체 중국어로, 그 밖의 언어에서는 영어로 표시됩니다.
@@ -50,6 +51,11 @@ MCP 클라이언트가 연결되어 있는 동안 GPUtw MCP는 Windows 알림 �
 - 그 밖의 공지는 메뉴에만 표시됩니다.
 - 알림이나 메뉴 항목을 클릭하면 Windows 표시 언어에 따라 번체 중국어, 일본어, 영어 중 하나로 상태 페이지가 열립니다.
 
-## 공식 업데이트 {#upstream-updates}
+## 업데이트 {#upstream-updates}
 
-MCP가 연결된 동안 런처는 Windows 사용자별로 하루에 최대 한 번 공식 안정 릴리스도 백그라운드에서 확인합니다. [공식 업데이트](../reference/upstream-updates)를 참고하세요.
+MCP가 연결된 동안 런처는 Windows 사용자별로 하루에 최대 한 번 이 앱과 GPUtw 공식 프로젝트의 안정 릴리스도 백그라운드에서 확인합니다.
+
+- **New version of GPUtw MCP for Windows**: 알림을 클릭해 다운로드 페이지를 연 다음 [새 설치 프로그램을 실행](./getting-started#update)하세요. 자동으로 다운로드하거나 설치하지 않습니다.
+- **GPUtw upstream update available**: GPUtw가 이 패키지에 포함된 것보다 새로운 버전을 공개했습니다. 이 앱의 이후 버전에서 제공됩니다. [공식 업데이트](../reference/upstream-updates)를 참고하세요.
+
+GPUtw MCP Manager의 제목 표시줄에도 사용 중인 버전이 표시됩니다.

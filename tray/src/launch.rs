@@ -4,7 +4,7 @@ use crate::keys::resolve;
 use crate::lang;
 use crate::notice::NoticeAction;
 use crate::platform::present::status_url;
-use crate::updates::RELEASE_URL;
+use crate::updates::{DOWNLOAD_URL, RELEASE_URL};
 use crate::win::wide;
 use std::env;
 use std::ffi::OsString;
@@ -114,6 +114,7 @@ pub fn act(action: NoticeAction) {
             let _ = open_manager();
         }
         NoticeAction::Status => open_url(&status_url(lang::content_lang())),
+        NoticeAction::Download => open_url(DOWNLOAD_URL),
     }
 }
 
