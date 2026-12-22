@@ -7,7 +7,7 @@ use crate::platform::present::{announcements_line, menu_label, status_line};
 use crate::platform::source::GpuTwStatus;
 use crate::platform::{self, Check, Finish, Tracker};
 use crate::text::{fill, t, Text};
-use crate::updates::{self, Cache, Report, Source, RELEASE_URL};
+use crate::updates::{self, Cache, Report, Source, Version, APP_VERSION, RELEASE_URL};
 use crate::win::wide;
 use std::cell::{Cell, RefCell};
 use std::io;
@@ -33,6 +33,7 @@ const CHECK_UPDATES: usize = 2;
 const RELEASE_NOTES: usize = 3;
 const MANAGE: usize = 4;
 const STATUS_PAGE: usize = 5;
+const DOWNLOAD: usize = 6;
 const MENU_TIMER: usize = 1;
 const UPDATE_TIMER: usize = 2;
 const STATUS_TIMER: usize = 3;
@@ -74,6 +75,8 @@ struct Notification {
     taskbar_created: u32,
     updates_timer_started: Cell<bool>,
     update_check: RefCell<Option<PendingCheck>>,
+    /// A newer launcher release, offered in the menu.
+    app_update: Cell<Option<Version>>,
     key_line: RefCell<String>,
     balloon: Cell<NoticeAction>,
     /// When a balloon was last shown, so a platform notice does not take over its click
@@ -96,6 +99,7 @@ impl Tray {
             taskbar_created: unsafe { RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) },
             updates_timer_started: Cell::new(false),
             update_check: RefCell::new(None),
+            app_update: Cell::new(None),
             key_line: RefCell::new(String::new()),
             balloon: Cell::new(NoticeAction::Nothing),
             last_balloon: Cell::new(None),
@@ -230,16 +234,16 @@ impl Notification {
         shown
     }
 
-    fn update_notice(&self, window: HWND, title: &str, body: String) -> bool {
+    fn check_failed(&self, window: HWND, reason: &str) {
         self.show(
             window,
             &Notice {
-                title: title.to_owned(),
-                body,
-                action: NoticeAction::Releases,
+                title: t().update_check_failed.to_owned(),
+                body: reason.to_owned(),
+                action: NoticeAction::Nothing,
                 warning: false,
             },
-        )
+        );
     }
 
     fn begin_check(&self, window: HWND, manual: bool) {
@@ -266,12 +270,7 @@ impl Notification {
             *pending = Some(PendingCheck { result, manual });
         } else if manual {
             drop(pending);
-            let text = t();
-            self.update_notice(
-                window,
-                text.update_check_failed,
-                text.update_try_later.to_owned(),
-            );
+            self.check_failed(window, t().update_try_later);
         }
     }
 
@@ -294,39 +293,26 @@ impl Notification {
             return;
         };
         let Some(report) = report else {
+            self.app_update.set(cache.known_app_update());
             if manual {
                 self.begin_check(window, true);
             }
             return;
         };
-        let text = t();
         match report {
             Ok(report) => {
-                let mut notified = false;
-                if manual || cache.newly_available(&report) {
-                    let title =
-                        if report.repo.available().is_some() || report.mcp.available().is_some() {
-                            text.update_available
-                        } else {
-                            text.update_versions
-                        };
-                    let repo = source_message(text.update_repo_label, "v", &report.repo);
-                    let mcp = source_message(text.update_mcp_label, "", &report.mcp);
-                    notified = self.update_notice(window, title, format!("{repo}\n{mcp}"));
-                }
-                cache.record(notified.then_some(&report));
+                let notified = (manual || cache.newly_available(&report))
+                    && self.show(window, &update_notice(&report, t()));
+                cache.record(Some(&report), notified);
             }
             Err(_) => {
                 if manual {
-                    self.update_notice(
-                        window,
-                        text.update_check_failed,
-                        text.update_pins_unreadable.to_owned(),
-                    );
+                    self.check_failed(window, t().update_pins_unreadable);
                 }
-                cache.record(None);
+                cache.record(None, false);
             }
         }
+        self.app_update.set(cache.known_app_update());
     }
 
     fn menu(&self, window: HWND, position: Option<POINT>) {
@@ -346,6 +332,8 @@ impl Notification {
             if self.append_platform(menu, text) {
                 AppendMenuW(menu, MF_SEPARATOR, 0, null());
             }
+            let (flags, id, label) = app_line(self.app_update.get(), text);
+            AppendMenuW(menu, flags, id, wide(&label).as_ptr());
             AppendMenuW(
                 menu,
                 MF_STRING,
@@ -382,6 +370,7 @@ impl Notification {
                 match command as usize {
                     CHECK_UPDATES => self.begin_check(window, true),
                     RELEASE_NOTES => launch::open_url(RELEASE_URL),
+                    DOWNLOAD => launch::act(NoticeAction::Download),
                     MANAGE => launch::act(NoticeAction::Manager),
                     STATUS_PAGE => launch::act(NoticeAction::Status),
                     EXIT => self.request_close(),
@@ -533,8 +522,65 @@ pub(crate) fn icon_data(window: HWND) -> NOTIFYICONDATAW {
     }
 }
 
-fn source_message(label: &str, prefix: &str, source: &Source) -> String {
-    let text = t();
+/// The menu line with this launcher's version, or the download of a newer one.
+fn app_line(update: Option<Version>, text: &Text) -> (MENU_ITEM_FLAGS, usize, String) {
+    let version = ("version", APP_VERSION);
+    match update {
+        Some(latest) => {
+            let latest = latest.to_string();
+            let label = fill(text.menu_app_update, &[version, ("latest", &latest)]);
+            (MF_STRING, DOWNLOAD, label)
+        }
+        None => {
+            let label = fill(text.menu_app_version, &[version]);
+            (MF_STRING | MF_GRAYED, 0, label)
+        }
+    }
+}
+
+/// One notice for all three versions. A new launcher takes the title and the click: it is
+/// what the user can install, while an upstream release first needs a new package.
+fn update_notice(report: &Report, text: &Text) -> Notice {
+    let mut lines = vec![
+        source_message(
+            text.update_app_label,
+            "",
+            &report.app,
+            text.update_app_newer,
+            text,
+        ),
+        source_message(
+            text.update_repo_label,
+            "v",
+            &report.repo,
+            text.update_newer,
+            text,
+        ),
+        source_message(
+            text.update_mcp_label,
+            "",
+            &report.mcp,
+            text.update_newer,
+            text,
+        ),
+    ];
+    let (title, action) = if report.app.available().is_some() {
+        lines.push(text.update_app_click.to_owned());
+        (text.update_app_available, NoticeAction::Download)
+    } else if report.repo.available().is_some() || report.mcp.available().is_some() {
+        (text.update_available, NoticeAction::Releases)
+    } else {
+        (text.update_versions, NoticeAction::Nothing)
+    };
+    Notice {
+        title: title.to_owned(),
+        body: lines.join("\n"),
+        action,
+        warning: false,
+    }
+}
+
+fn source_message(label: &str, prefix: &str, source: &Source, newer: &str, text: &Text) -> String {
     let version = format!("{prefix}{}", source.current);
     match &source.latest {
         Ok(latest) if *latest == source.current => fill(
@@ -542,7 +588,7 @@ fn source_message(label: &str, prefix: &str, source: &Source) -> String {
             &[("label", label), ("version", &version)],
         ),
         Ok(latest) => fill(
-            text.update_newer,
+            newer,
             &[
                 ("label", label),
                 ("version", &version),
@@ -672,5 +718,71 @@ pub(crate) fn small_icon(instance: HINSTANCE, resource_id: u16) -> HICON {
             GetSystemMetrics(SM_CYSMICON),
             LR_DEFAULTCOLOR,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::text::{EN, ZH};
+
+    fn version(text: &str) -> Version {
+        Version::parse(text).unwrap()
+    }
+
+    fn source(current: &str, latest: Option<&str>) -> Source {
+        Source {
+            current: version(current),
+            latest: latest
+                .map(version)
+                .ok_or_else(|| io::Error::other("offline")),
+        }
+    }
+
+    #[test]
+    fn a_new_launcher_takes_the_title_and_the_click() {
+        let report = Report {
+            app: source("0.5.1", Some("0.6.0")),
+            repo: source("1.3.0", Some("1.4.0")),
+            mcp: source("1.2.0", None),
+        };
+        for text in [&ZH, &EN] {
+            let notice = update_notice(&report, text);
+            assert_eq!(notice.title, text.update_app_available);
+            assert_eq!(notice.action, NoticeAction::Download);
+            assert!(notice.body.contains("0.6.0") && notice.body.contains("v1.4.0"));
+            // The balloon cuts longer text.
+            let data = NOTIFYICONDATAW::default();
+            assert!(notice.title.encode_utf16().count() < data.szInfoTitle.len());
+            assert!(notice.body.encode_utf16().count() < data.szInfo.len());
+        }
+    }
+
+    #[test]
+    fn an_upstream_release_alone_opens_the_upstream_page() {
+        let mut report = Report {
+            app: source("0.5.1", Some("0.5.1")),
+            repo: source("1.3.0", Some("1.4.0")),
+            mcp: source("1.2.0", Some("1.2.0")),
+        };
+        let notice = update_notice(&report, &EN);
+        assert_eq!(notice.title, EN.update_available);
+        assert_eq!(notice.action, NoticeAction::Releases);
+
+        report.repo = source("1.3.0", Some("1.3.0"));
+        let notice = update_notice(&report, &EN);
+        assert_eq!(notice.title, EN.update_versions);
+        assert_eq!(notice.action, NoticeAction::Nothing);
+    }
+
+    #[test]
+    fn the_menu_shows_this_version_and_offers_a_newer_one() {
+        let (flags, _, label) = app_line(None, &EN);
+        assert_ne!(flags & MF_GRAYED, 0);
+        assert!(label.ends_with(APP_VERSION));
+
+        let (flags, id, label) = app_line(Some(version("9.0.0")), &EN);
+        assert_eq!((flags, id), (MF_STRING, DOWNLOAD));
+        assert!(label.contains("9.0.0") && label.contains(APP_VERSION));
     }
 }

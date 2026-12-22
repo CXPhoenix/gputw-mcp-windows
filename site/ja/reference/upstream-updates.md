@@ -1,14 +1,16 @@
 # 公式の更新
 
-MCP の接続中、ランチャーは Windows ユーザーごとに 1 日 1 回を上限として、安定版リリースの有無をバックグラウンドで確認します。GitHub のリリースまたは npm の MCP パッケージに新しいバージョンがあると通知を表示します。新しい配布ファイルをビルドして導入するまでは、同梱済みのサーバーを引き続き使用します。
+MCP の接続中、ランチャーは Windows ユーザーごとに 1 日 1 回を上限として、安定版リリースの有無をバックグラウンドで確認します。GitHub のリリース、npm の MCP パッケージ、または[このアプリ](../guide/notification-area#upstream-updates)に新しいバージョンがあると通知を表示します。新しい配布ファイルをビルドして導入するまでは、同梱済みのサーバーを引き続き使用します。
 
-両方の配布元を確認するには、プログラムのフォルダーで次のコマンドを実行します。
+この 3 つをすぐに確認するには、プログラムのフォルダーで次のコマンドを実行します。
 
 ```powershell
 & .\gputw-mcp.exe --check-updates | ConvertFrom-Json
 ```
 
-通知領域のメニューにも **Check upstream updates** と **Upstream release notes** があります。
+出力の `app` はこのアプリ、`github` は GPUtw 公式プロジェクト、`npm` は公式 MCP パッケージです。
+
+通知領域のメニューにも **Check for updates** と **Upstream release notes** があります。
 
 ## 同梱するリリースを更新する {#update-the-bundled-release}
 

@@ -29,7 +29,8 @@ Right-click the icon to open its menu.
 | **Platform status: …** | Shows whether the GPUtw platform is operational, degraded, or disrupted. Opens the status page. |
 | **Platform announcements (N)** | Lists active GPUtw platform announcements. Each one opens the status page. |
 | **Stop GPUtw MCP** | Stops every local MCP session started by this package and removes the icon. Cloud GPU instances keep running. |
-| **Check upstream updates** | Checks the official GitHub and npm versions immediately. |
+| **GPUtw MCP for Windows …** | Shows the version you are running. When a newer one is out, this becomes **Download version …** and opens its download page. |
+| **Check for updates** | Checks this app and the official GitHub and npm versions immediately. |
 | **Upstream release notes** | Opens the GPUtw GitHub Releases page. |
 
 Menus and notifications use Traditional Chinese when the Windows display language is Traditional Chinese, and English otherwise.
@@ -46,6 +47,11 @@ The process that owns the icon reads the GPUtw platform status and announcements
 - Other announcements only appear in the menu.
 - Clicking a notification or a menu item opens the status page in Traditional Chinese, Japanese, or English, following the Windows display language.
 
-## Upstream updates {#upstream-updates}
+## Updates {#upstream-updates}
 
-While MCP is connected, the launcher also checks for stable upstream releases in the background, at most once per day per Windows user. See [Upstream updates](../reference/upstream-updates).
+While MCP is connected, the launcher also checks in the background for stable releases of this app and of the upstream GPUtw project, at most once per day per Windows user.
+
+- **New version of GPUtw MCP for Windows**: click the notification to open the download page, then [run the new installer](./getting-started#update). Nothing is downloaded or installed automatically.
+- **GPUtw upstream update available**: GPUtw has released something newer than this package contains. It reaches you with a later version of this app. See [Upstream updates](../reference/upstream-updates).
+
+The title bar of GPUtw MCP Manager also shows the version you are running.

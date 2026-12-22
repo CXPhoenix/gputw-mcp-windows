@@ -21,10 +21,13 @@ const NOTICE_MESSAGE: u32 = WM_APP + 1;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoticeAction {
     Nothing,
+    /// Opens the upstream GPUtw releases.
     Releases,
     Manager,
     /// Opens the GPUtw status page in the announcement language.
     Status,
+    /// Opens the download page of this launcher's latest release.
+    Download,
 }
 
 impl NoticeAction {
@@ -34,6 +37,7 @@ impl NoticeAction {
             NoticeAction::Releases => 1,
             NoticeAction::Manager => 2,
             NoticeAction::Status => 3,
+            NoticeAction::Download => 4,
         }
     }
 
@@ -43,6 +47,7 @@ impl NoticeAction {
             1 => Some(NoticeAction::Releases),
             2 => Some(NoticeAction::Manager),
             3 => Some(NoticeAction::Status),
+            4 => Some(NoticeAction::Download),
             _ => None,
         }
     }

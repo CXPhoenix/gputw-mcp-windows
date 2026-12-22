@@ -1,6 +1,6 @@
 # Quick start
 
-GPUtw MCP for Windows is a portable launcher for the official GPUtw MCP server. When an MCP client connects, the Rust launcher starts the server and gives you one notification-area icon to see its status, stop it and check upstream releases. The package includes the official server and the Node.js runtime it uses, so there is nothing else to install.
+GPUtw MCP for Windows is a portable launcher for the official GPUtw MCP server. When an MCP client connects, the Rust launcher starts the server and gives you one notification-area icon to see its status, stop it and check for updates. The package includes the official server and the Node.js runtime it uses, so there is nothing else to install.
 
 ## Install {#install}
 
@@ -26,7 +26,7 @@ If you run the launcher straight from the ZIP or from a temporary folder, GPUtw 
 
 ### Update {#update}
 
-Run the installer of the new version. It replaces the program in the same folder, so your AI tools stay registered, and your keys are kept. If GPUtw MCP is in use, the installer asks before it stops the local connections; restart your AI tools afterwards. Cloud GPU instances keep running.
+GPUtw MCP notifies you when a new version is out, and the notification-area menu links to the download. Run the installer of the new version. It replaces the program in the same folder, so your AI tools stay registered, and your keys are kept. If GPUtw MCP is in use, the installer asks before it stops the local connections; restart your AI tools afterwards. Cloud GPU instances keep running.
 
 If you used the portable ZIP before, register the installed launcher with your AI tools again, because its path is different.
 

@@ -8,6 +8,16 @@ The Windows launcher that runs the official GPUtw MCP server for MCP clients, ho
 Whether the local MCP server behind one MCP client is starting or ready; shown as the yellow or green tray icon.
 _Avoid_: Server 狀態, 伺服器狀態
 
+## Updates
+
+**新版本** (App update):
+A release of this launcher newer than the one running. The user can install it.
+_Avoid_: 官方更新
+
+**官方更新** (Upstream update):
+A GPUtw release newer than the one this package bundles. The user gets it only with a later launcher release.
+_Avoid_: 新版本
+
 ## Keys
 
 **金鑰** (API key):

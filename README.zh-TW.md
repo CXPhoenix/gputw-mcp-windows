@@ -9,7 +9,7 @@
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-147d85?style=flat-square)](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/reference/architecture)
 [![GPUtw 上游](https://img.shields.io/badge/Upstream-GPUtw-2555b3?style=flat-square)](https://github.com/GPUtw-ai/GPUtw-Skill/releases)
 
-GPUtw 官方 MCP 的 Windows 可攜啟動器。Rust 程式會在 MCP 用戶端連線時啟動伺服器，並用一個通知區圖示呈現狀態、提供關閉功能及檢查官方更新。套件已內附官方 MCP 和所需的 Node.js 執行環境。
+GPUtw 官方 MCP 的 Windows 可攜啟動器。Rust 程式會在 MCP 用戶端連線時啟動伺服器，並用一個通知區圖示呈現狀態、提供關閉功能及檢查更新。套件已內附官方 MCP 和所需的 Node.js 執行環境。
 
 > [!IMPORTANT]
 > **非官方應用程式。** 本專案並非由 GPUtw 開發、背書或提供支援，只是把 GPUtw 官方 MCP 伺服器包裝成 Windows 版本。GPUtw 平台或 MCP 伺服器本身的問題，請直接洽詢 GPUtw。
