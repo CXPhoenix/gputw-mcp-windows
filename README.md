@@ -9,14 +9,14 @@
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-147d85?style=flat-square)](https://cxphoenix.github.io/gputw-mcp-windows/reference/architecture)
 [![GPUtw upstream](https://img.shields.io/badge/Upstream-GPUtw-2555b3?style=flat-square)](https://github.com/GPUtw-ai/GPUtw-Skill/releases)
 
-A portable Windows launcher for the official GPUtw MCP server. The Rust launcher starts the server when an MCP client connects and gives you one notification-area icon to see its status, stop it, and check upstream releases. The archive includes the official server and the Node.js runtime it uses.
+A portable Windows launcher for the official GPUtw MCP server. The Rust launcher starts the server when an MCP client connects and gives you one notification-area icon to see its status, stop it, and check upstream releases. The package includes the official server and the Node.js runtime it uses.
 
 > [!IMPORTANT]
 > **Unofficial application.** This project is not made, endorsed or supported by GPUtw. It only packages the official GPUtw MCP server for Windows. For problems with the GPUtw platform or the MCP server itself, contact GPUtw.
 
 ## Quick start
 
-1. Extract `GPUtw-MCP-windows-x64.zip` and keep the entire `GPUtw-MCP` folder together.
+1. Download `GPUtw-MCP-windows-x64-setup.exe` from the [latest release](https://github.com/CXPhoenix/gputw-mcp-windows/releases/latest) and run it. It installs to `%LOCALAPPDATA%\Programs\GPUtw-MCP` for your Windows account, without administrator rights. To use the portable version instead, extract `GPUtw-MCP-windows-x64.zip` and keep the entire `GPUtw-MCP` folder together.
 2. Open PowerShell in that folder and register the launcher with Codex.
 
    ```powershell

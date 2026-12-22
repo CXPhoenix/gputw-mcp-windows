@@ -16,8 +16,8 @@ GPUtw 公式 MCP サーバーを Windows で使うためのポータブルラン
 
 ## クイックスタート
 
-1. `GPUtw-MCP-windows-x64.zip` を展開します。移動するときは `GPUtw-MCP` フォルダーごと移動してください。
-2. 展開したフォルダーで PowerShell を開き、次のコマンドで Codex にランチャーを登録します。
+1. [最新リリース](https://github.com/CXPhoenix/gputw-mcp-windows/releases/latest)から `GPUtw-MCP-windows-x64-setup.exe` をダウンロードして実行します。現在の Windows アカウント用に `%LOCALAPPDATA%\Programs\GPUtw-MCP` へインストールされ、管理者権限は不要です。ポータブル版を使う場合は、代わりに `GPUtw-MCP-windows-x64.zip` を展開し、移動するときは `GPUtw-MCP` フォルダーごと移動してください。
+2. そのフォルダーで PowerShell を開き、次のコマンドで Codex にランチャーを登録します。
 
    ```powershell
    codex mcp add gputw -- (Join-Path $PWD 'gputw-mcp.exe') --stdio

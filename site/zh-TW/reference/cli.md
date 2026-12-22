@@ -5,7 +5,7 @@
 - `gputw-mcp.exe` 為用戶端提供 MCP 服務，也會開啟「GPUtw MCP 管理」。
 - `gputw-mcp-cli.exe` 是管理金鑰與 Skill 的主控台工具。
 
-請在解壓縮後的 `GPUtw-MCP` 資料夾中執行。
+請在程式資料夾中執行：使用安裝程式時是 `%LOCALAPPDATA%\Programs\GPUtw-MCP`，使用 ZIP 時是解壓縮後的 `GPUtw-MCP` 資料夾。
 
 ## gputw-mcp.exe {#gputw-mcp-exe}
 

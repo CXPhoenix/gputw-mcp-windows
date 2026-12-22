@@ -10,6 +10,17 @@ python -m unittest discover -s tests -v
 
 建置會產生 `dist/GPUtw-MCP`（含 `gputw-mcp.exe` 與 `gputw-mcp-cli.exe`）和 `dist/GPUtw-MCP-windows-x64.zip`。
 
+## 安裝程式 {#installer}
+
+建置安裝程式需要 [Inno Setup 6](https://jrsoftware.org/isinfo.php)，可執行 `winget install --id JRSoftware.InnoSetup -e` 安裝。請先建置套件：`package-installer.ps1` 會把完成的 ZIP 包裝成 `dist/GPUtw-MCP-windows-x64-setup.exe`。
+
+```powershell
+.\package-installer.ps1
+python -m unittest discover -s tests -p test_installer.py -v
+```
+
+安裝程式測試會為獨立測試群組另外建置一個安裝程式，並在你的 Windows 帳號下實際安裝、更新與解除安裝，涵蓋有無 MCP 連線的情況。
+
 ## 桌面整合測試 {#desktop-integration-test}
 
 桌面整合測試需要 Python 3.10 以上，以及檔案總管正在執行的互動式 Windows 工作階段。測試涵蓋 MCP 初始化、圖示註冊、多用戶端關閉、重新連線，以及在獨立測試群組中的具名金鑰。它也會在暫存專案中安裝、修改並更新 Skill。

@@ -1,6 +1,6 @@
 # 보안 참고 사항
 
-- `GPUtw-MCP` 폴더는 본인만 쓸 수 있는 위치에 두세요. 이 폴더를 수정할 수 있는 사람은 런처나 포함된 Node.js를 바꿔치기할 수 있습니다.
+- `GPUtw-MCP` 폴더는 본인만 쓸 수 있는 위치에 두세요. 이 폴더를 수정할 수 있는 사람은 런처나 포함된 Node.js를 바꿔치기할 수 있습니다. 설치 프로그램의 기본 폴더는 본인의 Windows 사용자 프로필 안에 있습니다.
 - 런처는 공식 MCP를 시작하기 전에 `NODE_OPTIONS`, `NODE_PATH`, `NODE_COMPILE_CACHE`, `NODE_TLS_REJECT_UNAUTHORIZED`를 제거합니다. 자체 인증 기관을 쓰는 네트워크에서는 `NODE_EXTRA_CA_CERTS`를 사용하세요.
 - `gputw-mcp.exe`와 `gputw-mcp-cli.exe`는 실행 중에 불러오는 DLL을 System32에서만 찾습니다. API 키가 들어 있는 명령줄 인수는 거부하며, 키는 마지막 4자만 표시합니다.
 - Skill 설치는 선택한 프로젝트 안의 `.claude\skills\gputw\`, `.claude\commands\gputw-*.md`, `.agents\skills\gputw\`에만 씁니다. 심볼릭 링크와 정션은 거부하며, 패키지의 각 Skill 파일을 `upstream.json`에 고정된 SHA-256과 대조합니다.

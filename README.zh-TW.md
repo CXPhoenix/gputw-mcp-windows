@@ -16,7 +16,7 @@ GPUtw 官方 MCP 的 Windows 可攜啟動器。Rust 程式會在 MCP 用戶端�
 
 ## 快速開始
 
-1. 解壓縮 `GPUtw-MCP-windows-x64.zip`，並保留完整的 `GPUtw-MCP` 資料夾。
+1. 從[最新發行版本](https://github.com/CXPhoenix/gputw-mcp-windows/releases/latest)下載並執行 `GPUtw-MCP-windows-x64-setup.exe`。它會安裝到 `%LOCALAPPDATA%\Programs\GPUtw-MCP`，只供目前的 Windows 帳號使用，不需要系統管理員權限。若要使用可攜版，請改為解壓縮 `GPUtw-MCP-windows-x64.zip`，並保留完整的 `GPUtw-MCP` 資料夾。
 2. 在該資料夾開啟 PowerShell，將啟動器登錄到 Codex。
 
    ```powershell

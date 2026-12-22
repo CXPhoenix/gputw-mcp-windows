@@ -17,7 +17,7 @@ MCP 工具本身請參閱 [GPUtw 官方 MCP 文件](https://gputw.ai/zh-TW/docs/
 
 ## 套件內容 {#the-package}
 
-建置會產生 `dist/GPUtw-MCP`（含 `gputw-mcp.exe` 與 `gputw-mcp-cli.exe`）和 `dist/GPUtw-MCP-windows-x64.zip`。套件也包含：
+建置會產生 `dist/GPUtw-MCP`（含 `gputw-mcp.exe` 與 `gputw-mcp-cli.exe`）和 `dist/GPUtw-MCP-windows-x64.zip`。安裝程式 `GPUtw-MCP-windows-x64-setup.exe` 的內容與 ZIP 相同。套件也包含：
 
 - GPUtw 官方 MCP 伺服器及它使用的 Node.js 執行環境，
 - `skill\`，`upstream.json` 固定的 Skill 檔案，

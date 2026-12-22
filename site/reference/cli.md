@@ -5,7 +5,7 @@ The package has two programs:
 - `gputw-mcp.exe` serves MCP to clients and opens GPUtw MCP Manager.
 - `gputw-mcp-cli.exe` is the console tool for keys and the Skill.
 
-Run them from the extracted `GPUtw-MCP` folder.
+Run them from the program folder: `%LOCALAPPDATA%\Programs\GPUtw-MCP` if you used the installer, or the `GPUtw-MCP` folder you extracted from the ZIP.
 
 ## gputw-mcp.exe {#gputw-mcp-exe}
 

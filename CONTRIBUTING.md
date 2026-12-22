@@ -28,6 +28,8 @@ cargo test --locked --manifest-path tray/Cargo.toml
 python -m unittest discover -s tests -v
 ```
 
+To build the installer as well, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run `.\package-installer.ps1` after `package-windows.ps1`. Without Inno Setup, the installer tests are skipped.
+
 Before you push, run the same checks as CI:
 
 ```powershell

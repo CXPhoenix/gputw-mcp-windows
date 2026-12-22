@@ -10,6 +10,17 @@ python -m unittest discover -s tests -v
 
 ビルドすると、`gputw-mcp.exe` と `gputw-mcp-cli.exe` を含む `dist/GPUtw-MCP` と、`dist/GPUtw-MCP-windows-x64.zip` が生成されます。
 
+## インストーラー {#installer}
+
+インストーラーのビルドには [Inno Setup 6](https://jrsoftware.org/isinfo.php) が必要です。`winget install --id JRSoftware.InnoSetup -e` でインストールできます。先にパッケージをビルドしてください。`package-installer.ps1` が完成した ZIP をもとに `dist/GPUtw-MCP-windows-x64-setup.exe` を作成します。
+
+```powershell
+.\package-installer.ps1
+python -m unittest discover -s tests -p test_installer.py -v
+```
+
+インストーラーのテストは、独立したテストグループ用のインストーラーを別にビルドします。それを使って、使用中の Windows アカウントで、MCP 接続がある場合とない場合のインストール、更新、アンインストールを確認します。
+
 ## デスクトップ統合テスト {#desktop-integration-test}
 
 デスクトップ統合テストには Python 3.10 以降と、エクスプローラーが起動している対話型の Windows セッションが必要です。MCP の初期化、通知領域へのアイコン登録、複数クライアントの一括終了、再接続に加えて、独立したテストグループでの名前付きキーを確認します。一時プロジェクトへの Skill の導入、変更、更新も確認します。

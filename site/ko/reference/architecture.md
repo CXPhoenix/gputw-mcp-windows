@@ -17,7 +17,7 @@ MCP 도구 자체는 [GPUtw MCP 문서](https://gputw.ai/zh-TW/docs/ai-assistant
 
 ## 패키지 {#the-package}
 
-빌드 결과물은 `gputw-mcp.exe`와 `gputw-mcp-cli.exe`가 들어 있는 `dist/GPUtw-MCP`와 `dist/GPUtw-MCP-windows-x64.zip`입니다. 패키지에는 다음도 들어 있습니다.
+빌드 결과물은 `gputw-mcp.exe`와 `gputw-mcp-cli.exe`가 들어 있는 `dist/GPUtw-MCP`와 `dist/GPUtw-MCP-windows-x64.zip`입니다. 설치 프로그램 `GPUtw-MCP-windows-x64-setup.exe`의 내용은 ZIP과 같습니다. 패키지에는 다음도 들어 있습니다.
 
 - GPUtw 공식 MCP 서버와 서버가 사용하는 Node.js 런타임
 - `skill\`: `upstream.json`에 고정된 Skill 파일

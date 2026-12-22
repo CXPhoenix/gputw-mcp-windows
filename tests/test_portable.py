@@ -158,9 +158,9 @@ def delete_registry_tree(path):
 
 
 class Session:
-    def __init__(self, instance, *arguments):
+    def __init__(self, instance, *arguments, exe=EXE):
         self.process = subprocess.Popen(
-            [str(EXE), "--stdio", *arguments],
+            [str(exe), "--stdio", *arguments],
             env=isolated_env(instance),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,

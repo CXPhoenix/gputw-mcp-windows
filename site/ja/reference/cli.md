@@ -5,7 +5,7 @@
 - `gputw-mcp.exe` は、クライアントに MCP を提供し、GPUtw MCP Manager を開きます。
 - `gputw-mcp-cli.exe` は、キーと Skill を扱うコンソールツールです。
 
-どちらも展開した `GPUtw-MCP` フォルダーから実行してください。
+どちらもプログラムのフォルダーから実行してください。インストーラーを使った場合は `%LOCALAPPDATA%\Programs\GPUtw-MCP`、ZIP の場合は展開した `GPUtw-MCP` フォルダーです。
 
 ## gputw-mcp.exe {#gputw-mcp-exe}
 

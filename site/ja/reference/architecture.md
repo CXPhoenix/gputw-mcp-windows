@@ -17,7 +17,7 @@ MCP ツールそのものについては [GPUtw MCP のドキュメント](https
 
 ## パッケージ {#the-package}
 
-ビルドすると、`gputw-mcp.exe` と `gputw-mcp-cli.exe` を含む `dist/GPUtw-MCP` と、`dist/GPUtw-MCP-windows-x64.zip` が生成されます。パッケージには次のものも含まれます。
+ビルドすると、`gputw-mcp.exe` と `gputw-mcp-cli.exe` を含む `dist/GPUtw-MCP` と、`dist/GPUtw-MCP-windows-x64.zip` が生成されます。インストーラー `GPUtw-MCP-windows-x64-setup.exe` の内容は ZIP と同じです。パッケージには次のものも含まれます。
 
 - GPUtw 公式 MCP サーバーと、その実行に使う Node.js ランタイム
 - `skill\`: `upstream.json` で固定した Skill ファイル
