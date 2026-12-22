@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 !.env.sample
+*.pem
 
 # Editors, operating systems and logs
 .DS_Store

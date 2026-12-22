@@ -20,7 +20,7 @@ const CACHE_INTERVAL: u64 = 24 * 60 * 60;
 pub struct Version(u32, u32, u32);
 
 impl Version {
-    pub(crate) fn parse(text: &str) -> Option<Self> {
+    pub fn parse(text: &str) -> Option<Self> {
         let text = text.strip_prefix('v').unwrap_or(text);
         let (version, build) = text.split_once('+').unwrap_or((text, ""));
         if text.contains('+')
