@@ -15,6 +15,10 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'NewKey')]
     [string]$NewKey,
 
+    # Prints the public key of an encrypted private key again.
+    [Parameter(Mandatory, ParameterSetName = 'ShowPublicKey')]
+    [string]$ShowPublicKey,
+
     # Asked for when left out. Never put it on the command line as text.
     [securestring]$Passphrase
 )
@@ -60,10 +64,31 @@ function New-SigningKey($Path) {
         # CreateNew refuses a file that appeared in the meantime.
         $file = [IO.File]::Open($target, 'CreateNew', 'Write', 'None')
         try { $file.Write([Text.Encoding]::ASCII.GetBytes("$pem`n")) } finally { $file.Dispose() }
-        [pscustomobject]@{ PrivateKey = $target; PublicKey = Get-PublicKeyText $key }
+        Write-Host "Encrypted private key: $target"
+        Write-Host 'Public key:'
+        # Plain text, because a table cuts off a key that is wider than the window.
+        Get-PublicKeyText $key
     } finally {
         $key.Dispose()
     }
+}
+
+function Open-SigningKey($Path) {
+    $pem = Get-Content -Raw -LiteralPath $Path
+    if ($pem -cnotmatch 'BEGIN ENCRYPTED PRIVATE KEY') { throw "$Path is not an encrypted private key." }
+    $secret = $Passphrase ? [Net.NetworkCredential]::new('', $Passphrase).Password : (Read-Passphrase 'Passphrase')
+    $key = [Security.Cryptography.ECDsa]::Create()
+    try { $key.ImportFromEncryptedPem($pem, $secret.ToCharArray()) }
+    catch {
+        $key.Dispose()
+        throw "Could not open $Path. Check the passphrase."
+    }
+    return $key
+}
+
+function Show-PublicKey($Path) {
+    $key = Open-SigningKey $Path
+    try { Get-PublicKeyText $key } finally { $key.Dispose() }
 }
 
 function Get-InstallerVersion($File) {
@@ -91,9 +116,6 @@ function Write-SignedUpdate {
     }
     $version = Get-InstallerVersion $file
     $trusted = Get-Content -Raw -LiteralPath ([IO.Path]::GetFullPath($PublicKeys, $repo)) | ConvertFrom-Json
-    $pem = Get-Content -Raw -LiteralPath $PrivateKey
-    if ($pem -cnotmatch 'BEGIN ENCRYPTED PRIVATE KEY') { throw "$PrivateKey is not an encrypted private key." }
-    $secret = $Passphrase ? [Net.NetworkCredential]::new('', $Passphrase).Password : (Read-Passphrase 'Passphrase')
     $manifest = [ordered]@{
         schema    = 1
         product   = 'gputw-mcp-windows'
@@ -106,10 +128,8 @@ function Write-SignedUpdate {
     }
     $bytes = [Text.UTF8Encoding]::new($false).GetBytes(($manifest | ConvertTo-Json).Replace("`r`n", "`n") + "`n")
 
-    $key = [Security.Cryptography.ECDsa]::Create()
+    $key = Open-SigningKey $PrivateKey
     try {
-        try { $key.ImportFromEncryptedPem($pem, $secret.ToCharArray()) }
-        catch { throw "Could not open $PrivateKey. Check the passphrase." }
         $public = Get-PublicKeyText $key
         $role = 'primary', 'backup' | Where-Object { $trusted.$_ -ceq $public } | Select-Object -First 1
         if (-not $role) { throw "The launcher does not trust this key. Its public key is $public." }
@@ -138,4 +158,8 @@ function Write-SignedUpdate {
     [pscustomobject]@{ Version = $version; Key = $role; Manifest = $output; Signature = "$output.sig" }
 }
 
-if ($PSCmdlet.ParameterSetName -eq 'NewKey') { New-SigningKey $NewKey } else { Write-SignedUpdate }
+switch ($PSCmdlet.ParameterSetName) {
+    'NewKey' { New-SigningKey $NewKey }
+    'ShowPublicKey' { Show-PublicKey $ShowPublicKey }
+    default { Write-SignedUpdate }
+}
