@@ -5,8 +5,11 @@
 //! anything in the file is read.
 
 pub mod download;
+pub mod install;
 pub mod manifest;
 pub mod signature;
+#[cfg(feature = "update-test")]
+pub mod test_source;
 
 use crate::updates::Version;
 use manifest::Installer;
@@ -52,6 +55,22 @@ impl fmt::Display for Refusal {
 }
 
 impl std::error::Error for Refusal {}
+
+/// The keys this build trusts.
+pub fn keys() -> Vec<PublicKey> {
+    #[cfg(feature = "update-test")]
+    return test_source::keys();
+    #[cfg(not(feature = "update-test"))]
+    signature::trusted_keys()
+}
+
+/// Where this build gets updates from.
+pub fn source() -> &'static dyn download::Source {
+    #[cfg(feature = "update-test")]
+    return &test_source::Folder;
+    #[cfg(not(feature = "update-test"))]
+    &download::GitHub
+}
 
 /// The installer of release `release`, if a trusted key signed `manifest` for that release
 /// and it is newer than `current`.

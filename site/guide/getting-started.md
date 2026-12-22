@@ -26,7 +26,11 @@ If you run the launcher straight from the ZIP or from a temporary folder, GPUtw 
 
 ### Update {#update}
 
-GPUtw MCP notifies you when a new version is out, and the notification-area menu links to the download. Run the installer of the new version. It replaces the program in the same folder, so your AI tools stay registered, and your keys are kept. If GPUtw MCP is in use, the installer asks before it stops the local connections; restart your AI tools afterwards. Cloud GPU instances keep running.
+GPUtw MCP notifies you when a new version is out. Click the notification, choose **Update to …** in the notification-area menu, or choose **Update…** in GPUtw MCP Manager. After you confirm, GPUtw MCP downloads the installer, checks its signature and runs it. GPUtw MCP Manager opens again when the update is finished.
+
+You can also download the installer of the new version and run it yourself, for example if you use the portable ZIP or a version without the **Update…** button.
+
+The installer replaces the program in the same folder, so your AI tools stay registered, and your keys are kept. If GPUtw MCP is in use, the installer asks before it stops the local connections; restart your AI tools afterwards. Cloud GPU instances keep running.
 
 If you used the portable ZIP before, register the installed launcher with your AI tools again, because its path is different.
 

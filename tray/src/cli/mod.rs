@@ -307,8 +307,13 @@ fn dispatch(words: &[String], cx: &mut Context) -> Result<Report, Failure> {
         Some((command, _)) if command == "--stdio" => Err(Failure::usage(t().cli_no_stdio)),
         Some((command, [])) if command == "--version" => {
             let version = env!("CARGO_PKG_VERSION");
+            let mut build = json!({ "version": version });
+            // The packaging scripts refuse such a build.
+            if cfg!(feature = "update-test") {
+                build["updateTest"] = json!(true);
+            }
             Ok(Report::new(
-                json!({ "version": version }),
+                build,
                 format!("GPUtw MCP CLI for Windows {version}"),
             ))
         }

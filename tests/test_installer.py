@@ -128,7 +128,8 @@ class InstallerTests(unittest.TestCase):
         installed = {p.relative_to(self.app) for p in self.app.rglob("*") if p.is_file()}
         self.assertEqual(
             {path.name for path in installed - files.keys()},
-            {"unins000.exe", "unins000.dat", "unins000.msg"} & {p.name for p in installed},
+            {"update.lnk", "unins000.exe", "unins000.dat", "unins000.msg"}
+            & {p.name for p in installed},
         )
         version = json.loads(
             subprocess.check_output([str(self.app / "gputw-mcp-cli.exe"), "--json", "--version"])

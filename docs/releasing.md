@@ -4,7 +4,7 @@ For the maintainer. [ADR 0006](adr/0006-signed-update-information.md) explains w
 
 ## Signing keys
 
-Do this once, before the first release that supports in-app updates. You need two keys: a **primary** key for normal releases and a **backup** key for when the primary is lost or stolen.
+Do this once, before the first release that supports in-app updates. Without keys, the app only links to the download page. You need two keys: a **primary** key for normal releases and a **backup** key for when the primary is lost or stolen.
 
 1. Create each key outside this repository. The script asks for a passphrase of at least 12 characters and writes an encrypted private key.
 

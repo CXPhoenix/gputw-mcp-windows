@@ -7,6 +7,7 @@ use crate::gui::dialogs;
 use crate::gui::form::{Controls, Rect};
 use crate::gui::key_dialog::{self, KeyDialogMode, KeyDialogResult};
 use crate::gui::skill_tab::{self, SkillTab};
+use crate::gui::update_dialog;
 use crate::gui::{self, list, Services};
 use crate::instance;
 use crate::keys::legacy::{LegacyEnv, UserEnvironment};
@@ -20,14 +21,18 @@ use crate::launch;
 use crate::mcp_config;
 use crate::platform::present::STATUS_SITE;
 use crate::text::{fill, t};
-use crate::updates::APP_VERSION;
+use crate::update::download;
+use crate::update::install::{self, Outcome};
+use crate::updates::{self, Version, APP_VERSION, DOWNLOAD_URL};
 use crate::win::{message_box, shared, wide, window_is_ours, Handle};
 use std::cell::{Cell, RefCell};
 use std::env;
 use std::io;
 use std::path::PathBuf;
 use std::ptr::{null, null_mut};
+use std::sync::mpsc::{self, Receiver};
 use std::thread;
+use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::{
     GetSysColorBrush, SetBkMode, SetTextColor, COLOR_BTNFACE, HDC, TRANSPARENT,
@@ -56,6 +61,11 @@ const HELP_LINK: i32 = 12;
 const TEMP_BANNER: i32 = 13;
 const LEGACY_BANNER: i32 = 14;
 pub(crate) const IMPORT: i32 = 15;
+const APP_BANNER: i32 = 18;
+pub(crate) const APP_UPDATE: i32 = 19;
+/// Shown above the tabs when there is a newer version of this app.
+const HEADER: [i32; 2] = [APP_BANNER, APP_UPDATE];
+const HEADER_HEIGHT: i32 = 36;
 const ONBOARDING: i32 = 16;
 const KEY_LIST: i32 = 17;
 pub(crate) const ADD: i32 = 20;
@@ -94,26 +104,69 @@ const CONNECTION_COLUMNS: [i32; 4] = [200, 140, 170, 150];
 const REFRESH_TIMER: usize = 1;
 const REFRESH_MS: u32 = 2_000;
 const CHECKED: u32 = WM_APP + 10;
+/// Opens the update dialog once the window is there.
+const OPEN_UPDATE: u32 = WM_APP + 11;
+/// Tells the user that the update is installed.
+const SHOW_UPDATED: u32 = WM_APP + 12;
+/// How long another manager window gets to close for an update.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
+/// Well below the ten seconds that the installer waits for this program to end.
+const NOTICE_MS: u32 = 4_000;
 const WIDTH: i32 = skill_tab::WIDTH;
 const HIDDEN: Rect = (0, 0, 0, 0);
 /// COLORREF is 0x00BBGGRR.
 const BANNER_RED: u32 = 0x0000_00C0;
 
-pub fn run() -> u8 {
+/// Why the manager window opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Purpose {
+    Open,
+    /// Explorer started this process to update the app.
+    Update,
+    /// The installer of an update started this process and may still be finishing.
+    Updated,
+}
+
+pub fn run(purpose: Purpose) -> u8 {
     gui::init();
     let suffix = match instance::suffix() {
         Ok(suffix) => suffix,
         Err(error) => return fail(&error.to_string()),
     };
     let class_name = format!("{CLASS}{suffix}");
-    let _single = match single_instance(&suffix) {
+    let single = if purpose == Purpose::Update {
+        replace_other(&suffix, &class_name)
+    } else {
+        single_instance(&suffix)
+    };
+    let single = match single {
         Ok(Some(handle)) => handle,
         Ok(None) => {
             activate(&class_name);
+            if purpose == Purpose::Update {
+                let text = t();
+                message_box(
+                    null_mut(),
+                    text.manager_title,
+                    text.update_manager_busy,
+                    MB_ICONINFORMATION,
+                );
+            }
             return 0;
         }
         Err(error) => return fail(&error.to_string()),
     };
+    // Only now: the window that held the mutex may have started an installer in the meantime.
+    let incomplete = match settle_last_update(purpose) {
+        Ok(incomplete) => incomplete,
+        Err(message) => {
+            // The installer opens the next manager window, and it needs this program's file.
+            drop(single);
+            dialogs::notice(t().manager_title, message, NOTICE_MS);
+            return 0;
+        }
+    };
+    let _single = single;
     let services = match Services::open() {
         Ok(services) => services,
         Err(error) => return fail(&error_text(&error)),
@@ -152,6 +205,21 @@ pub fn run() -> u8 {
         ShowWindow(window, SW_SHOWNORMAL);
         SetForegroundWindow(window);
     }
+    // Before the update dialog, which the loop of this message box would open on top of it.
+    if let Some(message) = incomplete {
+        message_box(window, t().manager_title, &message, MB_ICONWARNING);
+    }
+    unsafe {
+        match purpose {
+            Purpose::Open => {}
+            Purpose::Update => {
+                PostMessageW(window, OPEN_UPDATE, 0, 0);
+            }
+            Purpose::Updated => {
+                PostMessageW(window, SHOW_UPDATED, 0, 0);
+            }
+        }
+    }
     let mut message = MSG::default();
     unsafe {
         while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
@@ -162,6 +230,67 @@ pub fn run() -> u8 {
         }
     }
     0
+}
+
+/// Settles the last in-app update. Returns a message if it did not finish, or an error if
+/// its installer still runs: this program would then keep the file it wants to replace.
+fn settle_last_update(purpose: Purpose) -> Result<Option<String>, &'static str> {
+    let (Ok(folder), Some(current)) = (download::folder(), Version::parse(APP_VERSION)) else {
+        return Ok(None);
+    };
+    let text = t();
+    let message = if purpose == Purpose::Updated {
+        install::settle(&folder);
+        None
+    } else {
+        match install::last_outcome(&folder, current) {
+            Outcome::Nothing => None,
+            Outcome::Running => return Err(text.update_running),
+            Outcome::Incomplete(version) => Some(fill(
+                text.update_incomplete,
+                &[
+                    ("latest", &version.to_string()),
+                    ("version", APP_VERSION),
+                    ("log", &install::log_file(&folder).display().to_string()),
+                ],
+            )),
+        }
+    };
+    download::clean(&folder);
+    Ok(message)
+}
+
+/// Takes over from a manager window that may have been started by an AI tool, which must not
+/// run the update itself. `None` when that window does not close, for example over a dialog.
+fn replace_other(suffix: &str, class_name: &str) -> io::Result<Option<Handle>> {
+    let class = wide(class_name);
+    let deadline = Instant::now() + CLOSE_TIMEOUT;
+    loop {
+        let single = single_instance(suffix)?;
+        if single.is_some() || Instant::now() >= deadline {
+            return Ok(single);
+        }
+        let window = unsafe { FindWindowW(class.as_ptr(), null()) };
+        if !window.is_null() && window_is_ours(window) {
+            unsafe { PostMessageW(window, WM_CLOSE, 0, 0) };
+        }
+        thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// Looks for a newer version of this app without holding up the window.
+fn start_app_check() -> Receiver<Version> {
+    let (sender, receiver) = mpsc::channel();
+    if updates::automatic_checks_enabled() || cfg!(feature = "update-test") {
+        let _ = thread::Builder::new()
+            .name("GPUtw app check".into())
+            .spawn(move || {
+                if let Some(version) = updates::newer_app() {
+                    let _ = sender.send(version);
+                }
+            });
+    }
+    receiver
 }
 
 fn fail(message: &str) -> u8 {
@@ -289,6 +418,8 @@ pub(crate) struct Manager {
     pub(crate) launcher: PathBuf,
     tab: usize,
     skill: SkillTab,
+    app_check: Receiver<Version>,
+    app_update: Option<Version>,
 }
 
 impl Manager {
@@ -304,6 +435,8 @@ impl Manager {
             launcher,
             tab: 0,
             skill: SkillTab::new(),
+            app_check: start_app_check(),
+            app_update: None,
         };
         manager.build();
         manager.reload(None);
@@ -315,6 +448,8 @@ impl Manager {
     fn build(&self) {
         let ui = &self.ui;
         let text = t();
+        ui.label(APP_BANNER, "", HIDDEN);
+        ui.button(APP_UPDATE, "", HIDDEN, false);
         let tab = ui.add(WC_TABCONTROLW, "", WS_CLIPSIBLINGS, 0, TAB, HIDDEN);
         list::add_tab(tab, 0, text.tab_keys);
         list::add_tab(tab, 1, text.tab_skill);
@@ -390,19 +525,32 @@ impl Manager {
     /// Places every control from the top down, skipping hidden banners.
     fn layout(&self) {
         let ui = &self.ui;
-        ui.place(TAB, (12, 8, WIDTH - 24, 28));
+        let header = if self.app_update.is_some() {
+            HEADER_HEIGHT
+        } else {
+            0
+        };
+        for id in HEADER {
+            ui.show(id, header > 0);
+        }
+        if header > 0 {
+            let button = 140;
+            ui.place(APP_BANNER, (16, 14, WIDTH - 48 - button, 18));
+            ui.place(APP_UPDATE, (WIDTH - 16 - button, 8, button, 28));
+        }
+        ui.place(TAB, (12, 8 + header, WIDTH - 24, 28));
         let keys = self.tab == 0;
         for id in &ALL_CONTROLS[1..] {
             ui.show(*id, keys);
         }
         self.skill.show(ui, !keys);
         if !keys {
-            let bottom = self.skill.layout(ui, 44);
+            let bottom = self.skill.layout(ui, 44 + header);
             self.resize_client(bottom);
             return;
         }
         let inner = WIDTH - 32;
-        let mut y = 44;
+        let mut y = 44 + header;
         ui.place(INTRO, (16, y, inner, 36));
         y += 38;
         ui.place(HELP_LINK, (16, y, inner, 18));
@@ -474,6 +622,15 @@ impl Manager {
             }
             WM_TIMER if wparam == REFRESH_TIMER => {
                 self.refresh_connections();
+                self.receive_app_check();
+                Some(0)
+            }
+            OPEN_UPDATE => {
+                self.update_app();
+                Some(0)
+            }
+            SHOW_UPDATED => {
+                self.info(&fill(t().update_done, &[("version", APP_VERSION)]));
                 Some(0)
             }
             CHECKED => {
@@ -499,6 +656,7 @@ impl Manager {
             CHECK => self.check(),
             CONNECT => self.connect(),
             IMPORT => self.import_legacy(),
+            APP_UPDATE => self.get_app_update(),
             id if SkillTab::owns(id) => {
                 self.skill.command(&self.ui, &self.services.dir, id);
             }
@@ -529,7 +687,7 @@ impl Manager {
 
     fn rescale(&mut self, dpi: u32, suggested: RECT) {
         self.ui.set_dpi(dpi);
-        for id in ALL_CONTROLS {
+        for id in HEADER.into_iter().chain(ALL_CONTROLS) {
             self.ui.refont(id);
         }
         for id in skill_tab::CONTROLS {
@@ -663,6 +821,61 @@ impl Manager {
         let selected = self.selected_key().is_some();
         for id in [ROTATE, RENAME, SET_DEFAULT, REMOVE, CHECK] {
             self.ui.enable(id, selected);
+        }
+    }
+
+    fn receive_app_check(&mut self) {
+        let Ok(latest) = self.app_check.try_recv() else {
+            return;
+        };
+        let text = t();
+        let banner = fill(
+            text.app_banner,
+            &[("latest", &latest.to_string()), ("version", APP_VERSION)],
+        );
+        let button = if install::is_supported() {
+            text.button_app_update
+        } else {
+            text.button_app_download
+        };
+        self.ui.set_text(APP_BANNER, &banner);
+        self.ui.set_text(APP_UPDATE, button);
+        self.app_update = Some(latest);
+        self.layout();
+    }
+
+    /// An AI tool may have started this window, so a new one from Explorer does the update.
+    fn get_app_update(&self) {
+        if !install::is_supported() || install::open_updater().is_err() {
+            launch::open_url(DOWNLOAD_URL);
+        }
+    }
+
+    /// Only for a window that Explorer started.
+    fn update_app(&mut self) {
+        let Ok(folder) = download::folder() else {
+            return;
+        };
+        if !install::is_supported() {
+            launch::open_url(DOWNLOAD_URL);
+            return;
+        }
+        let Some((installer, version)) = update_dialog::show(self.ui.window, &folder) else {
+            return;
+        };
+        match install::start(installer, version, &folder) {
+            // Handled after this message, when nothing uses the window any more. The
+            // installer waits for this process to end.
+            Ok(()) => unsafe {
+                PostMessageW(self.ui.window, WM_CLOSE, 0, 0);
+            },
+            Err(error) => {
+                self.error(&fill(
+                    t().update_failed_start,
+                    &[("error", &error.to_string())],
+                ));
+                launch::open_url(DOWNLOAD_URL);
+            }
         }
     }
 

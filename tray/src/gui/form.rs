@@ -18,7 +18,7 @@ use windows_sys::Win32::UI::Controls::{
     WC_STATIC,
 };
 use windows_sys::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, IsWindowEnabled, SetFocus};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 /// x, y, width and height at 96 DPI.
@@ -323,6 +323,10 @@ impl Controls {
         unsafe { EnableWindow(self.item(id), i32::from(enabled)) };
     }
 
+    pub fn is_enabled(&self, id: i32) -> bool {
+        unsafe { IsWindowEnabled(self.item(id)) != 0 }
+    }
+
     pub fn show(&self, id: i32, visible: bool) {
         unsafe { ShowWindow(self.item(id), if visible { SW_SHOW } else { SW_HIDE }) };
     }
@@ -430,6 +434,14 @@ pub trait Form {
         true
     }
     fn cancel(&mut self, _ui: &Controls) {}
+    /// Milliseconds between calls of `tick`. `None` never calls it.
+    fn interval(&self) -> Option<u32> {
+        None
+    }
+    /// Picks up the progress of background work. The result is like that of `command`.
+    fn tick(&mut self, _ui: &Controls) -> Option<bool> {
+        None
+    }
     /// Milliseconds after which the form closes as cancelled. `None` waits forever.
     fn timeout(&self) -> Option<u32> {
         None
@@ -438,6 +450,7 @@ pub trait Form {
 
 /// Timer that closes a form whose `timeout` elapsed.
 const TIMEOUT_TIMER: usize = 1;
+const TICK_TIMER: usize = 2;
 
 struct Host<'a> {
     form: RefCell<&'a mut dyn Form>,
@@ -464,6 +477,18 @@ impl Host<'_> {
         };
         if outcome.is_some() {
             self.result.set(outcome);
+        }
+    }
+
+    fn tick(&self) {
+        if self.result.get().is_some() {
+            return;
+        }
+        if let (Some(controls), Ok(mut form)) = (self.controls.get(), self.form.try_borrow_mut()) {
+            let outcome = form.tick(controls);
+            if outcome.is_some() {
+                self.result.set(outcome);
+            }
         }
     }
 
@@ -533,6 +558,9 @@ pub fn run_modal(owner: HWND, form: &mut dyn Form) -> bool {
         form.create(controls);
         if let Some(timeout) = form.timeout() {
             unsafe { SetTimer(window, TIMEOUT_TIMER, timeout, None) };
+        }
+        if let Some(interval) = form.interval() {
+            unsafe { SetTimer(window, TICK_TIMER, interval, None) };
         }
     }
     unsafe {
@@ -626,6 +654,10 @@ unsafe extern "system" fn form_proc(
         WM_TIMER if wparam == TIMEOUT_TIMER => {
             unsafe { KillTimer(window, TIMEOUT_TIMER) };
             host.command(IDCANCEL, BN_CLICKED);
+            0
+        }
+        WM_TIMER if wparam == TICK_TIMER => {
+            host.tick();
             0
         }
         WM_DPICHANGED => {

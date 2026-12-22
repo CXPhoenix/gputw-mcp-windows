@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
+use gputw_mcp::gui::manager::Purpose;
 use gputw_mcp::keys::name::KeyName;
 use gputw_mcp::text::t;
 use gputw_mcp::{args, gui, session, updates, win};
@@ -22,7 +23,13 @@ fn main() -> ExitCode {
     match arguments.first().and_then(|argument| argument.to_str()) {
         Some("--stdio") => stdio(&arguments[1..]),
         Some("--version") => {
-            println!("GPUtw MCP for Windows {}", env!("CARGO_PKG_VERSION"));
+            // The packaging scripts look for this mark.
+            let mark = if cfg!(feature = "update-test") {
+                " (update test)"
+            } else {
+                ""
+            };
+            println!("GPUtw MCP for Windows {}{mark}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
         Some("--check-updates") => match updates::check() {
@@ -43,11 +50,30 @@ fn main() -> ExitCode {
             win::message_box(null_mut(), "GPUtw MCP", t().use_cli, MB_ICONINFORMATION);
             ExitCode::from(2)
         }
-        None | Some("--keys") => ExitCode::from(gui::manager::run()),
+        None | Some("--keys") => ExitCode::from(gui::manager::run(Purpose::Open)),
+        Some("--update") if is_group(&arguments[1..]) => {
+            ExitCode::from(gui::manager::run(Purpose::Update))
+        }
+        Some("--updated") if is_group(&arguments[1..]) => {
+            ExitCode::from(gui::manager::run(Purpose::Updated))
+        }
         _ => {
             eprintln!("{}", t().gui_usage);
             ExitCode::FAILURE
         }
+    }
+}
+
+/// Whether nothing follows. Explorer does not pass on `GPUTW_MCP_INSTANCE`, so in builds for
+/// update tests a test group can follow as `--instance <name>`.
+fn is_group(rest: &[OsString]) -> bool {
+    match rest {
+        [] => true,
+        [flag, name] if cfg!(feature = "update-test") && flag == "--instance" => {
+            env::set_var(gputw_mcp::instance::VARIABLE, name);
+            true
+        }
+        _ => false,
     }
 }
 

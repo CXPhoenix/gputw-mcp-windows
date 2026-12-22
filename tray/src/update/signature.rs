@@ -24,7 +24,7 @@ pub fn trusted_keys() -> Vec<PublicKey> {
     parse_keys(include_bytes!("../../../update-keys.json"))
 }
 
-fn parse_keys(bytes: &[u8]) -> Vec<PublicKey> {
+pub(super) fn parse_keys(bytes: &[u8]) -> Vec<PublicKey> {
     let json: Value = serde_json::from_slice(bytes).unwrap_or_default();
     ["primary", "backup"]
         .iter()

@@ -19,7 +19,7 @@ python -m unittest discover -s tests -v
 python -m unittest discover -s tests -p test_installer.py -v
 ```
 
-安裝程式測試會為獨立測試群組另外建置一個安裝程式，並在你的 Windows 帳號下實際安裝、更新與解除安裝，涵蓋有無 MCP 連線的情況。
+安裝程式測試會為獨立測試群組另外建置一個安裝程式，並在你的 Windows 帳號下實際安裝、更新與解除安裝，涵蓋有無 MCP 連線的情況。`test_in_app_update.py` 還會建置測試版的啟動器，並從程式內更新它。
 
 ## 桌面整合測試 {#desktop-integration-test}
 

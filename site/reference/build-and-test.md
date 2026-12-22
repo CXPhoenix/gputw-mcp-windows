@@ -19,7 +19,7 @@ The installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php), which `wi
 python -m unittest discover -s tests -p test_installer.py -v
 ```
 
-The installer test builds a separate installer for an isolated test group. It installs, updates and removes it under your Windows account, with and without live MCP connections.
+The installer test builds a separate installer for an isolated test group. It installs, updates and removes it under your Windows account, with and without live MCP connections. `test_in_app_update.py` also builds a test version of the launcher and updates it from inside the app.
 
 ## Desktop integration test {#desktop-integration-test}
 

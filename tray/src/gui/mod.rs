@@ -7,6 +7,7 @@ pub mod key_dialog;
 pub mod list;
 pub mod manager;
 pub mod skill_tab;
+pub mod update_dialog;
 
 use crate::clock::SystemClock;
 use crate::data::DataDir;
@@ -28,7 +29,7 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows_sys::Win32::UI::Controls::{
     InitCommonControlsEx, ICC_DATE_CLASSES, ICC_LINK_CLASS, ICC_LISTVIEW_CLASSES,
-    ICC_STANDARD_CLASSES, ICC_TAB_CLASSES, INITCOMMONCONTROLSEX,
+    ICC_PROGRESS_CLASS, ICC_STANDARD_CLASSES, ICC_TAB_CLASSES, INITCOMMONCONTROLSEX,
 };
 use windows_sys::Win32::UI::HiDpi::SystemParametersInfoForDpi;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
@@ -71,7 +72,8 @@ pub fn init() {
             | ICC_LISTVIEW_CLASSES
             | ICC_TAB_CLASSES
             | ICC_DATE_CLASSES
-            | ICC_LINK_CLASS,
+            | ICC_LINK_CLASS
+            | ICC_PROGRESS_CLASS,
     };
     unsafe { InitCommonControlsEx(&classes) };
 }

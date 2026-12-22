@@ -29,7 +29,7 @@ MCP 用戶端連線期間，GPUtw MCP 會在 Windows 通知區域顯示一個圖
 | **平台狀態：…** | 顯示 GPUtw 平台正常運作、效能降低或服務受影響。點選後開啟狀態頁。 |
 | **平台公告 (N)** | 列出進行中的 GPUtw 平台公告。點選任一則開啟狀態頁。 |
 | **關閉 GPUtw MCP** | 結束本套件啟動的所有本機 MCP 連線，並移除圖示。雲端 GPU 執行個體照常運作。 |
-| **GPUtw MCP for Windows …** | 顯示目前使用的版本。有新版時會變成 **「下載新版 …」**，點選後開啟下載頁。 |
+| **GPUtw MCP for Windows …** | 顯示目前使用的版本。有新版時會變成 **「更新到 …」**，點選後開始[更新](./getting-started#update)；可攜版 ZIP 則是 **「下載新版 …」**，點選後開啟下載頁。 |
 | **檢查更新** | 立即查詢本程式的最新版本，以及 GitHub 和 npm 上的官方版本。 |
 | **官方發行紀錄** | 開啟 GPUtw 的 GitHub Releases 頁面。 |
 
@@ -51,7 +51,7 @@ Windows 顯示語言為繁體中文時，選單與通知使用繁體中文，其
 
 MCP 連線期間，啟動器也會在背景檢查本程式與上游 GPUtw 專案的正式版本，每個 Windows 使用者每天最多一次。
 
-- **「GPUtw MCP for Windows 有新版本」**：點選通知開啟下載頁，再[執行新版的安裝程式](./getting-started#update)。程式不會自動下載或安裝。
+- **「GPUtw MCP for Windows 有新版本」**：點選通知即可開始[更新](./getting-started#update)。在你確認之前，程式不會下載或安裝任何東西。可攜版 ZIP 則會開啟下載頁。
 - **「GPUtw 有官方更新」**：GPUtw 發布了比這個套件更新的內容，之後會隨本程式的新版本提供。參閱[上游更新](../reference/upstream-updates)。
 
-「GPUtw MCP 管理」的標題列也會顯示目前使用的版本。
+「GPUtw MCP 管理」的標題列會顯示目前使用的版本；有新版時，視窗上方還會出現 **「更新…」** 按鈕。

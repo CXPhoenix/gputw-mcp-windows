@@ -29,7 +29,7 @@ Right-click the icon to open its menu.
 | **Platform status: …** | Shows whether the GPUtw platform is operational, degraded, or disrupted. Opens the status page. |
 | **Platform announcements (N)** | Lists active GPUtw platform announcements. Each one opens the status page. |
 | **Stop GPUtw MCP** | Stops every local MCP session started by this package and removes the icon. Cloud GPU instances keep running. |
-| **GPUtw MCP for Windows …** | Shows the version you are running. When a newer one is out, this becomes **Download version …** and opens its download page. |
+| **GPUtw MCP for Windows …** | Shows the version you are running. When a newer one is out, this becomes **Update to …** and starts [the update](./getting-started#update). In the portable ZIP it becomes **Download version …** and opens the download page. |
 | **Check for updates** | Checks this app and the official GitHub and npm versions immediately. |
 | **Upstream release notes** | Opens the GPUtw GitHub Releases page. |
 
@@ -51,7 +51,7 @@ The process that owns the icon reads the GPUtw platform status and announcements
 
 While MCP is connected, the launcher also checks in the background for stable releases of this app and of the upstream GPUtw project, at most once per day per Windows user.
 
-- **New version of GPUtw MCP for Windows**: click the notification to open the download page, then [run the new installer](./getting-started#update). Nothing is downloaded or installed automatically.
+- **New version of GPUtw MCP for Windows**: click the notification to start [the update](./getting-started#update). Nothing is downloaded or installed until you confirm it. The portable ZIP opens the download page instead.
 - **GPUtw upstream update available**: GPUtw has released something newer than this package contains. It reaches you with a later version of this app. See [Upstream updates](../reference/upstream-updates).
 
-The title bar of GPUtw MCP Manager also shows the version you are running.
+GPUtw MCP Manager shows the version you are running in its title bar, and an **Update…** button when a newer one is out.

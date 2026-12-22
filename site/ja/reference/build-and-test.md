@@ -19,7 +19,7 @@ python -m unittest discover -s tests -v
 python -m unittest discover -s tests -p test_installer.py -v
 ```
 
-インストーラーのテストは、独立したテストグループ用のインストーラーを別にビルドします。それを使って、使用中の Windows アカウントで、MCP 接続がある場合とない場合のインストール、更新、アンインストールを確認します。
+インストーラーのテストは、独立したテストグループ用のインストーラーを別にビルドします。それを使って、使用中の Windows アカウントで、MCP 接続がある場合とない場合のインストール、更新、アンインストールを確認します。`test_in_app_update.py` は、テスト用のランチャーもビルドし、アプリ内から更新します。
 
 ## デスクトップ統合テスト {#desktop-integration-test}
 

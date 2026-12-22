@@ -12,6 +12,8 @@
 #endif
 #define Suffix Instance == "" ? "" : "." + Instance
 #define AppTitle "GPUtw MCP for Windows" + Suffix
+; Explorer and Setup do not pass on the test group. Only builds for update tests accept this.
+#define GroupArgument Instance == "" ? "" : " --instance " + Instance
 #define RepoUrl "https://github.com/CXPhoenix/gputw-mcp-windows"
 
 [Setup]
@@ -110,7 +112,12 @@ Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 [Icons]
 Name: "{autoprograms}\{cm:ManagerName}{#Suffix}"; Filename: "{app}\gputw-mcp.exe"
 
+; Lets Explorer start the updater (tray/src/update/install.rs).
+Name: "{app}\update"; Filename: "{app}\gputw-mcp.exe"; Parameters: "--update{#GroupArgument}"
+
 [Run]
+; After an in-app update. `nowait`, because Setup would otherwise stay open with the window.
+Filename: "{app}\gputw-mcp.exe"; Parameters: "--updated{#GroupArgument}"; Flags: nowait; Check: IsInAppUpdate
 Filename: "{app}\gputw-mcp.exe"; Description: "{cm:OpenManager}"; Flags: postinstall nowait skipifsilent
 
 [Code]
@@ -129,6 +136,11 @@ function SetEvent(Event: THandle): BOOL;
   external 'SetEvent@kernel32.dll stdcall';
 function CloseHandle(Handle: THandle): BOOL;
   external 'CloseHandle@kernel32.dll stdcall';
+
+function IsInAppUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:INAPPUPDATE|0}') = '1';
+end;
 
 function IsPackageFolder: Boolean;
 begin

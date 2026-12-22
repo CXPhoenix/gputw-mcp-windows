@@ -26,7 +26,7 @@ pub enum NoticeAction {
     Manager,
     /// Opens the GPUtw status page in the announcement language.
     Status,
-    /// Opens the download page of this launcher's latest release.
+    /// Opens the updater, or the download page where this copy cannot update itself.
     Download,
 }
 
