@@ -436,24 +436,6 @@ class App:
                 for key in json.loads(listing.stdout)["keys"]:
                     self.cli("key", "remove", key["name"], "--yes", check=False)
         shutil.rmtree(self.data_dir, ignore_errors=True)
-        delete_registry_tree(f"Software\\GPUtw-MCP\\Instances\\{INSTANCE}")
-
-
-def delete_registry_tree(path):
-    import winreg
-
-    try:
-        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_ALL_ACCESS)
-    except FileNotFoundError:
-        return
-    with key:
-        while True:
-            try:
-                child = winreg.EnumKey(key, 0)
-            except OSError:
-                break
-            delete_registry_tree(f"{path}\\{child}")
-    winreg.DeleteKey(winreg.HKEY_CURRENT_USER, path)
 
 
 def kill_tree(process):

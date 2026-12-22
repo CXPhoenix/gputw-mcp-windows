@@ -1,31 +1,37 @@
-//! Volatile registry entries that list the running `--stdio` connections. No secrets.
+//! Lists the running `--stdio` connections of this Windows session. No secrets.
+//!
+//! Each connection describes itself in a small named shared-memory section that Windows
+//! removes with the process. Files and the registry would not do: when a packaged (MSIX)
+//! client such as Claude Desktop starts the launcher, Windows can redirect both to a copy
+//! that only that client's processes see.
 
 use crate::instance;
 use crate::keys::name::KeyName;
 use crate::keys::resolve::KeySource;
-use crate::win::wide;
+use crate::win::{shared, wide, Handle, UserSecurity};
 use std::io;
 use std::mem::size_of;
-use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicU16, AtomicU64, Ordering};
 use windows_sys::Win32::Foundation::{
-    CloseHandle, GetLastError, ERROR_FILE_NOT_FOUND, ERROR_INVALID_PARAMETER, ERROR_SUCCESS,
-    FILETIME, INVALID_HANDLE_VALUE, WAIT_TIMEOUT, WIN32_ERROR,
+    CloseHandle, GetLastError, ERROR_INVALID_PARAMETER, FILETIME, INVALID_HANDLE_VALUE,
+    WAIT_TIMEOUT,
 };
+use windows_sys::Win32::Storage::FileSystem::READ_CONTROL;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
-use windows_sys::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
-    RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_OPEN_CREATE_OPTIONS,
-    REG_OPTION_NON_VOLATILE, REG_OPTION_VOLATILE, REG_SZ, RRF_RT_REG_SZ,
+use windows_sys::Win32::System::Memory::{
+    CreateFileMappingW, MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, FILE_MAP, FILE_MAP_READ,
+    FILE_MAP_WRITE, MEMORY_MAPPED_VIEW_ADDRESS, PAGE_READWRITE,
 };
 use windows_sys::Win32::System::Threading::{
     GetProcessTimes, OpenProcess, WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION,
     PROCESS_SYNCHRONIZE,
 };
 
-const ROOT: &str = r"Software\GPUtw-MCP";
 const MAX_TEXT: usize = 64;
+/// Room for the client, key and source, each at most `MAX_TEXT` characters.
+const RECORD_UNITS: usize = 512;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Connection {
@@ -36,24 +42,9 @@ pub struct Connection {
     pub source: KeySource,
 }
 
-pub fn base_path(instance: Option<&str>) -> String {
-    match instance {
-        Some(name) => format!(r"{ROOT}\Instances\{name}\Connections"),
-        None => format!(r"{ROOT}\Connections"),
-    }
-}
-
-pub fn entry_name(pid: u32, created: u64) -> String {
-    format!("{pid}-{created}")
-}
-
-pub fn parse_entry(name: &str) -> Option<(u32, u64)> {
-    let (pid, created) = name.split_once('-')?;
-    let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
-    if !digits(pid) || !digits(created) {
-        return None;
-    }
-    Some((pid.parse().ok()?, created.parse().ok()?))
+/// One section per connection, so nothing has to be locked or cleaned up.
+fn section_name(suffix: &str, pid: u32) -> String {
+    format!("Local\\GPUtwMcp.Connection{suffix}.{pid}")
 }
 
 pub fn is_bidi_control(c: char) -> bool {
@@ -77,192 +68,125 @@ pub fn count_for(connections: &[Connection], name: &KeyName) -> usize {
         .count()
 }
 
-struct RegKey(HKEY);
+/// What a connection publishes. The other side is another process, so every access is atomic.
+#[repr(C)]
+struct Record {
+    /// This process's creation time, written last: zero until the text is complete.
+    created: AtomicU64,
+    /// `client`, `key` and `source` as UTF-16 lines, ending in NUL.
+    text: [AtomicU16; RECORD_UNITS],
+}
 
-fn check(status: WIN32_ERROR) -> io::Result<()> {
-    if status == ERROR_SUCCESS {
-        Ok(())
-    } else {
-        Err(io::Error::from_raw_os_error(status as i32))
+/// A mapped view of one section.
+struct View(MEMORY_MAPPED_VIEW_ADDRESS);
+
+impl View {
+    fn map(section: &Handle, access: FILE_MAP) -> io::Result<Self> {
+        // Fails when the section is smaller than a record.
+        let view = unsafe { MapViewOfFile(section.raw(), access, 0, 0, size_of::<Record>()) };
+        if view.Value.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Self(view))
+    }
+
+    fn record(&self) -> &Record {
+        // Views are page aligned, at least one record long and zeroed when created.
+        unsafe { &*self.0.Value.cast::<Record>() }
     }
 }
 
-impl RegKey {
-    fn create(parent: HKEY, path: &str, options: REG_OPEN_CREATE_OPTIONS) -> io::Result<Self> {
-        let path = wide(path);
-        let mut key = null_mut();
-        check(unsafe {
-            RegCreateKeyExW(
-                parent,
-                path.as_ptr(),
-                0,
-                null(),
-                options,
-                KEY_READ | KEY_WRITE,
-                null(),
-                &mut key,
-                null_mut(),
-            )
-        })?;
-        Ok(Self(key))
-    }
-
-    fn open(parent: HKEY, path: &str) -> io::Result<Option<Self>> {
-        let path = wide(path);
-        let mut key = null_mut();
-        match unsafe { RegOpenKeyExW(parent, path.as_ptr(), 0, KEY_READ | KEY_WRITE, &mut key) } {
-            ERROR_SUCCESS => Ok(Some(Self(key))),
-            ERROR_FILE_NOT_FOUND => Ok(None),
-            status => Err(io::Error::from_raw_os_error(status as i32)),
-        }
-    }
-
-    fn set(&self, name: &str, value: &str) -> io::Result<()> {
-        let name = wide(name);
-        let value = wide(value);
-        check(unsafe {
-            RegSetValueExW(
-                self.0,
-                name.as_ptr(),
-                0,
-                REG_SZ,
-                value.as_ptr().cast(),
-                (value.len() * 2) as u32,
-            )
-        })
-    }
-
-    fn subkeys(&self) -> Vec<String> {
-        let mut names = Vec::new();
-        for index in 0u32.. {
-            let mut buffer = [0u16; 256];
-            let mut length = buffer.len() as u32;
-            let status = unsafe {
-                RegEnumKeyExW(
-                    self.0,
-                    index,
-                    buffer.as_mut_ptr(),
-                    &mut length,
-                    null(),
-                    null_mut(),
-                    null_mut(),
-                    null_mut(),
-                )
-            };
-            if status != ERROR_SUCCESS {
-                break;
-            }
-            names.push(String::from_utf16_lossy(&buffer[..length as usize]));
-        }
-        names
-    }
-
-    fn value(&self, subkey: &str, name: &str) -> String {
-        let subkey = wide(subkey);
-        let name = wide(name);
-        let mut buffer = [0u16; 256];
-        let mut size = (buffer.len() * 2) as u32;
-        let status = unsafe {
-            RegGetValueW(
-                self.0,
-                subkey.as_ptr(),
-                name.as_ptr(),
-                RRF_RT_REG_SZ,
-                null_mut(),
-                buffer.as_mut_ptr().cast(),
-                &mut size,
-            )
-        };
-        if status != ERROR_SUCCESS {
-            return String::new();
-        }
-        let units = &buffer[..(size as usize / 2).min(buffer.len())];
-        let end = units
-            .iter()
-            .position(|&unit| unit == 0)
-            .unwrap_or(units.len());
-        sanitize(&String::from_utf16_lossy(&units[..end]))
-    }
-
-    fn delete(&self, subkey: &str) {
-        let subkey = wide(subkey);
-        unsafe { RegDeleteKeyW(self.0, subkey.as_ptr()) };
-    }
-}
-
-impl Drop for RegKey {
+impl Drop for View {
     fn drop(&mut self) {
-        unsafe { RegCloseKey(self.0) };
+        unsafe { UnmapViewOfFile(self.0) };
     }
 }
 
-/// Removes this connection's entry when the session ends. Logoff also clears it.
+/// Keeps this connection listed until it is dropped or the process ends.
 pub struct Registration {
-    path: String,
-}
-
-impl Drop for Registration {
-    fn drop(&mut self) {
-        let path = wide(&self.path);
-        unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, path.as_ptr()) };
-    }
+    _section: Handle,
 }
 
 pub fn register(key: Option<&KeyName>, source: KeySource) -> io::Result<Registration> {
-    register_at(&base_path(instance::current()?.as_deref()), key, source)
+    register_in(&instance::suffix()?, key, source)
 }
 
-fn register_at(base: &str, key: Option<&KeyName>, source: KeySource) -> io::Result<Registration> {
+fn register_in(suffix: &str, key: Option<&KeyName>, source: KeySource) -> io::Result<Registration> {
     let pid = std::process::id();
     let Liveness::Alive(created) = process_liveness(pid) else {
         return Err(io::Error::other("cannot read this process's creation time"));
     };
-    let parent = RegKey::create(HKEY_CURRENT_USER, base, REG_OPTION_NON_VOLATILE)?;
-    let entry = entry_name(pid, created);
-    let child = RegKey::create(parent.0, &entry, REG_OPTION_VOLATILE)?;
-    child.set(
-        "client",
-        &sanitize(&parent_process_name().unwrap_or_default()),
-    )?;
-    child.set("key", key.map_or("", KeyName::as_str))?;
-    child.set("source", source.as_str())?;
-    Ok(Registration {
-        path: format!(r"{base}\{entry}"),
-    })
+    let security = UserSecurity::new()?;
+    let section = shared(Handle::new(unsafe {
+        CreateFileMappingW(
+            INVALID_HANDLE_VALUE,
+            &security.attributes(),
+            PAGE_READWRITE,
+            0,
+            size_of::<Record>() as u32,
+            wide(&section_name(suffix, pid)).as_ptr(),
+        )
+    })?)?;
+    let text = format!(
+        "{}\n{}\n{}",
+        sanitize(&parent_process_name().unwrap_or_default()),
+        key.map_or("", KeyName::as_str),
+        source.as_str()
+    );
+    let view = View::map(&section, FILE_MAP_WRITE)?;
+    let record = view.record();
+    let units = text.encode_utf16().take(RECORD_UNITS - 1).chain([0]);
+    for (target, unit) in record.text.iter().zip(units) {
+        target.store(unit, Ordering::Relaxed);
+    }
+    record.created.store(created, Ordering::Release);
+    Ok(Registration { _section: section })
 }
 
 pub fn list() -> io::Result<Vec<Connection>> {
-    list_at(&base_path(instance::current()?.as_deref()))
+    list_in(&instance::suffix()?)
 }
 
-fn list_at(base: &str) -> io::Result<Vec<Connection>> {
-    let Some(parent) = RegKey::open(HKEY_CURRENT_USER, base)? else {
-        return Ok(Vec::new());
-    };
-    let mut connections = Vec::new();
-    for entry in parent.subkeys() {
-        let Some((pid, created)) = parse_entry(&entry) else {
-            continue;
-        };
-        match process_liveness(pid) {
-            Liveness::Alive(time) if time == created => {}
-            // Access denied and similar: the process may still run, so keep its entry.
-            Liveness::Unknown => {}
-            _ => {
-                parent.delete(&entry);
-                continue;
-            }
-        }
-        connections.push(Connection {
-            pid,
-            created,
-            client: parent.value(&entry, "client"),
-            key: KeyName::parse(&parent.value(&entry, "key")),
-            source: KeySource::parse(&parent.value(&entry, "source")).unwrap_or(KeySource::Unset),
-        });
-    }
+fn list_in(suffix: &str) -> io::Result<Vec<Connection>> {
+    let mut connections: Vec<Connection> = processes()?
+        .iter()
+        .filter_map(|process| read(suffix, process.th32ProcessID))
+        .collect();
     connections.sort_by_key(|connection| connection.created);
     Ok(connections)
+}
+
+fn read(suffix: &str, pid: u32) -> Option<Connection> {
+    let name = wide(&section_name(suffix, pid));
+    let section =
+        Handle::new(unsafe { OpenFileMappingW(FILE_MAP_READ | READ_CONTROL, 0, name.as_ptr()) })
+            .and_then(shared)
+            .ok()?;
+    let view = View::map(&section, FILE_MAP_READ).ok()?;
+    let record = view.record();
+    let created = record.created.load(Ordering::Acquire);
+    match process_liveness(pid) {
+        Liveness::Alive(time) if time == created => {}
+        // Access denied and similar: the section exists, so the process most likely does too.
+        Liveness::Unknown if created != 0 => {}
+        _ => return None,
+    }
+    let units: Vec<u16> = record
+        .text
+        .iter()
+        .map(|unit| unit.load(Ordering::Relaxed))
+        .take_while(|&unit| unit != 0)
+        .collect();
+    let text = String::from_utf16_lossy(&units);
+    let mut lines = text.split('\n').map(sanitize);
+    let mut line = || lines.next().unwrap_or_default();
+    Some(Connection {
+        pid,
+        created,
+        client: line(),
+        key: KeyName::parse(&line()),
+        source: KeySource::parse(&line()).unwrap_or(KeySource::Unset),
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -311,12 +235,11 @@ pub fn process_liveness(pid: u32) -> Liveness {
     }
 }
 
-/// The executable name of the MCP client that started this launcher.
-fn parent_process_name() -> Option<String> {
+fn processes() -> io::Result<Vec<PROCESSENTRY32W>> {
     unsafe {
         let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if snapshot == INVALID_HANDLE_VALUE {
-            return None;
+            return Err(io::Error::last_os_error());
         }
         let mut processes = Vec::new();
         let mut entry = PROCESSENTRY32W {
@@ -325,23 +248,24 @@ fn parent_process_name() -> Option<String> {
         };
         let mut more = Process32FirstW(snapshot, &mut entry) != 0;
         while more {
-            processes.push((
-                entry.th32ProcessID,
-                entry.th32ParentProcessID,
-                entry.szExeFile,
-            ));
+            processes.push(entry);
             more = Process32NextW(snapshot, &mut entry) != 0;
         }
         CloseHandle(snapshot);
-        let me = std::process::id();
-        let parent = processes.iter().find(|process| process.0 == me)?.1;
-        let name = processes.iter().find(|process| process.0 == parent)?.2;
-        let end = name
-            .iter()
-            .position(|&unit| unit == 0)
-            .unwrap_or(name.len());
-        Some(String::from_utf16_lossy(&name[..end]))
+        Ok(processes)
     }
+}
+
+/// The executable name of the MCP client that started this launcher.
+fn parent_process_name() -> Option<String> {
+    let processes = processes().ok()?;
+    let find = |pid| processes.iter().find(|entry| entry.th32ProcessID == pid);
+    let name = find(find(std::process::id())?.th32ParentProcessID)?.szExeFile;
+    let end = name
+        .iter()
+        .position(|&unit| unit == 0)
+        .unwrap_or(name.len());
+    Some(String::from_utf16_lossy(&name[..end]))
 }
 
 #[cfg(test)]
@@ -353,27 +277,13 @@ mod tests {
     }
 
     #[test]
-    fn paths_carry_the_test_group() {
-        assert_eq!(base_path(None), r"Software\GPUtw-MCP\Connections");
-        assert_eq!(
-            base_path(Some("t1")),
-            r"Software\GPUtw-MCP\Instances\t1\Connections"
-        );
+    fn section_names_carry_the_test_group() {
+        assert_eq!(section_name("", 42), r"Local\GPUtwMcp.Connection.42");
+        assert_eq!(section_name(".t1", 42), r"Local\GPUtwMcp.Connection.t1.42");
     }
 
     #[test]
-    fn entry_names_round_trip_and_reject_junk() {
-        assert_eq!(
-            parse_entry(&entry_name(42, 133_000_000_000_000_000)),
-            Some((42, 133_000_000_000_000_000))
-        );
-        for junk in ["12", "a-1", "1-", "-1", "+1-2", "1-+2", "1-2-3"] {
-            assert_eq!(parse_entry(junk), None, "{junk}");
-        }
-    }
-
-    #[test]
-    fn text_from_the_registry_is_sanitized() {
+    fn published_text_is_sanitized() {
         assert_eq!(sanitize("co\u{202E}dex\n.exe\t"), "codex.exe");
         assert_eq!(sanitize(&"a".repeat(80)).len(), 64);
     }
@@ -416,19 +326,30 @@ mod tests {
 
     #[test]
     fn registrations_are_listed_until_dropped() {
-        let group = format!(r"{ROOT}\Instances\unit-{}-registry", std::process::id());
-        let base = format!(r"{group}\Connections");
-        let registration = register_at(&base, Some(&name("school")), KeySource::Flag).unwrap();
-        let listed = list_at(&base).unwrap();
+        let suffix = format!(".unit-{}", std::process::id());
+        assert!(list_in(&suffix).unwrap().is_empty());
+        let registration = register_in(&suffix, Some(&name("school")), KeySource::Flag).unwrap();
+        let listed = list_in(&suffix).unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].pid, std::process::id());
+        assert!(!listed[0].client.is_empty());
         assert_eq!(listed[0].key, Some(name("school")));
         assert_eq!(listed[0].source, KeySource::Flag);
+        // Other test groups do not see it.
+        assert!(list_in(&format!("{suffix}-other")).unwrap().is_empty());
         drop(registration);
-        assert!(list_at(&base).unwrap().is_empty());
-        let group = wide(&group);
-        unsafe {
-            windows_sys::Win32::System::Registry::RegDeleteTreeW(HKEY_CURRENT_USER, group.as_ptr())
-        };
+        assert!(list_in(&suffix).unwrap().is_empty());
+    }
+
+    #[test]
+    fn records_of_another_process_or_unfinished_ones_are_ignored() {
+        let suffix = format!(".unit-{}-stale", std::process::id());
+        let registration = register_in(&suffix, None, KeySource::Unset).unwrap();
+        let view = View::map(&registration._section, FILE_MAP_WRITE).unwrap();
+        // A reused PID has another creation time, and zero means still being written.
+        for created in [1, 0] {
+            view.record().created.store(created, Ordering::Release);
+            assert!(list_in(&suffix).unwrap().is_empty(), "{created}");
+        }
     }
 }

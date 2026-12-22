@@ -1,15 +1,18 @@
 //! Small Win32 helpers shared by every mode.
 
 use std::io;
-use std::mem::size_of_val;
+use std::mem::{size_of, size_of_val};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{
     CloseHandle, LocalFree, ERROR_SUCCESS, HANDLE, HWND, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
-use windows_sys::Win32::Security::Authorization::{GetSecurityInfo, SE_KERNEL_OBJECT};
+use windows_sys::Win32::Security::Authorization::{
+    ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, GetSecurityInfo,
+    SDDL_REVISION_1, SE_KERNEL_OBJECT,
+};
 use windows_sys::Win32::Security::{
     EqualSid, GetTokenInformation, TokenOwner, TokenUser, OWNER_SECURITY_INFORMATION,
-    PSECURITY_DESCRIPTOR, PSID, TOKEN_QUERY,
+    PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY,
 };
 use windows_sys::Win32::System::LibraryLoader::{
     SetDefaultDllDirectories, LOAD_LIBRARY_SEARCH_SYSTEM32,
@@ -142,6 +145,45 @@ fn token_user(process: HANDLE) -> io::Result<[u64; 16]> {
         return Err(io::Error::last_os_error());
     }
     Ok(buffer)
+}
+
+/// Security for a named object that this account owns and only it (and Windows) can open.
+/// By default, an elevated process's objects can belong to the Administrators group, and
+/// `shared` in a normal process of the same user would refuse them.
+pub struct UserSecurity(Descriptor);
+
+impl UserSecurity {
+    pub fn new() -> io::Result<Self> {
+        let user = token_user(unsafe { GetCurrentProcess() })?;
+        let mut text = null_mut();
+        if unsafe { ConvertSidToStringSidW(*user.as_ptr().cast::<PSID>(), &mut text) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let sid = unsafe { from_wide_ptr(text) };
+        unsafe { LocalFree(text.cast()) };
+        let mut descriptor: PSECURITY_DESCRIPTOR = null_mut();
+        if unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                wide(&format!("O:{sid}D:P(A;;GA;;;{sid})(A;;GA;;;SY)")).as_ptr(),
+                SDDL_REVISION_1,
+                &mut descriptor,
+                null_mut(),
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Self(Descriptor(descriptor)))
+    }
+
+    /// Valid while `self` lives.
+    pub fn attributes(&self) -> SECURITY_ATTRIBUTES {
+        SECURITY_ATTRIBUTES {
+            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: self.0 .0,
+            bInheritHandle: 0,
+        }
+    }
 }
 
 /// Whether `window` belongs to a process running as this account. Like `shared` for

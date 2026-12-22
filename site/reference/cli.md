@@ -85,4 +85,4 @@ Key names use lowercase letters, digits, underscores and hyphens, start with a l
 
 ### Connections {#connections}
 
-`connections` lists the active connections: process ID, client, key, where the key came from, and when the connection started.
+`connections` lists the active connections of the current Windows session: process ID, client, key, where the key came from, and when the connection started.
