@@ -10,6 +10,7 @@ use crate::keys::status::{self, KeyState};
 use crate::keys::store::{KeyFile, KeyRecord, Reminder};
 use crate::keys::vault::{self, Vault};
 use crate::text::{fill, t};
+use crate::web::settings::Settings;
 use crate::win::{shared, wide, Handle};
 use std::fmt;
 use std::io;
@@ -254,6 +255,9 @@ impl KeyManager<'_> {
             }
             return Err(error.into());
         }
+        // The same secret under another name. Without this, web access would not start again.
+        // If it fails, its page says that the key is missing.
+        let _ = Settings::rename_key(self.dir, old, new);
         Ok(was_default)
     }
 
@@ -539,7 +543,14 @@ mod tests {
         let mut key = new_key("school", "gputw_live_aaaa1111");
         key.make_default = true;
         manager.save_key(key, Some(Probe::Valid), false).unwrap();
+        let mut web = Settings {
+            key: Some(name("school")),
+            ..Settings::default()
+        };
+        web.save(manager.dir).unwrap();
         assert!(manager.rename(&name("school"), &name("campus")).unwrap());
+        web.key = Some(name("campus"));
+        assert_eq!(Settings::load(manager.dir).unwrap(), web);
         assert!(!manager.exists(&name("school")).unwrap());
         assert_eq!(manager.default_key().unwrap(), Some(name("campus")));
         assert_eq!(manager.list().unwrap()[0].state, KeyState::Valid);

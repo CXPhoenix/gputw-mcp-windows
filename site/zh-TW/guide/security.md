@@ -4,6 +4,7 @@
 - 啟動器會在啟動官方 MCP 前移除 `NODE_OPTIONS`、`NODE_PATH`、`NODE_COMPILE_CACHE` 和 `NODE_TLS_REJECT_UNAUTHORIZED`。使用自訂憑證授權單位的網路環境請改用 `NODE_EXTRA_CA_CERTS`。
 - `gputw-mcp.exe` 與 `gputw-mcp-cli.exe` 只從 System32 載入執行期 DLL。它們拒絕含有金鑰的命令列參數，畫面上只顯示金鑰的最後 4 碼。
 - Skill 安裝只寫入所選專案中的 `.claude\skills\gputw\`、`.claude\commands\gputw-*.md` 與 `.agents\skills\gputw\`。它拒絕符號連結與 junction，並以 `upstream.json` 固定的 SHA-256 檢查套件內每個 Skill 檔案。
+- [瀏覽器存取](./web-access)只在 127.0.0.1 上等待連線，網址裡沒有正確密碼就一律不回應內容。它不開放 `upload-to-vault` 與 `exec-in-instance`，只使用具名金鑰，網址密碼與 Tunnel token 都存放在 Windows 認證管理員。每次啟動前都會以 `cloudflared.json` 固定的 SHA-256 檢查 cloudflared。
 
 ## 金鑰存放的位置 {#where-keys-are-kept}
 

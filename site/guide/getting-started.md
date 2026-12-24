@@ -80,7 +80,7 @@ For another stdio MCP client, use the absolute path to `gputw-mcp.exe` as the co
 
 ## Open GPUtw MCP Manager {#open-gputw-mcp-manager}
 
-Open **GPUtw MCP Manager** from the Start menu, or double-click `gputw-mcp.exe`. Its **Keys** tab holds your API keys and the connections that are using them; its **Skill** tab installs the GPUtw Skill into projects.
+Open **GPUtw MCP Manager** from the Start menu, or double-click `gputw-mcp.exe`. Its **Keys** tab holds your API keys and the connections that are using them; its **Skill** tab installs the GPUtw Skill into projects; its **Browser AI** tab gives browser AI assistants a URL.
 
 <figure class="doc-figure">
 
@@ -101,4 +101,5 @@ Public catalog queries work without a key. Account tools need one: see [API keys
 
 - [API keys](./api-keys): named keys, the default key and which key a connection uses.
 - [GPUtw Skill](./skill): teach your AI assistant how to use GPUtw.
+- [Browser AI](./web-access): a URL for claude.ai, ChatGPT and others.
 - [Notification area](./notification-area): what the icon and its menu show.

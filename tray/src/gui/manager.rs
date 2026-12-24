@@ -8,6 +8,7 @@ use crate::gui::form::{Controls, Rect};
 use crate::gui::key_dialog::{self, KeyDialogMode, KeyDialogResult};
 use crate::gui::skill_tab::{self, SkillTab};
 use crate::gui::update_dialog;
+use crate::gui::web_tab::{self, WebTab};
 use crate::gui::{self, list, Services};
 use crate::instance;
 use crate::keys::legacy::{LegacyEnv, UserEnvironment};
@@ -24,6 +25,7 @@ use crate::text::{fill, t};
 use crate::update::download;
 use crate::update::install::{self, Outcome};
 use crate::updates::{self, Version, APP_VERSION, DOWNLOAD_URL};
+use crate::web;
 use crate::win::{message_box, shared, wide, window_is_ours, Handle};
 use std::cell::{Cell, RefCell};
 use std::env;
@@ -43,7 +45,7 @@ use windows_sys::Win32::UI::Controls::{
     LVN_ITEMCHANGED, LVS_NOSORTHEADER, LVS_REPORT, LVS_SHOWSELALWAYS, LVS_SINGLESEL, NMHDR,
     NM_CLICK, NM_RETURN, WC_LINK, WC_LISTVIEWW, WC_TABCONTROLW,
 };
-use windows_sys::Win32::UI::Controls::{TCM_GETCURSEL, TCN_SELCHANGE};
+use windows_sys::Win32::UI::Controls::{TCM_GETCURSEL, TCM_SETCURSEL, TCN_SELCHANGE};
 use windows_sys::Win32::UI::HiDpi::AdjustWindowRectExForDpi;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
@@ -103,11 +105,17 @@ const KEY_COLUMNS: [i32; 6] = [130, 60, 100, 150, 90, 70];
 const CONNECTION_COLUMNS: [i32; 4] = [200, 140, 170, 150];
 const REFRESH_TIMER: usize = 1;
 const REFRESH_MS: u32 = 2_000;
+/// The page for web access follows a start step by step.
+const WEB_TIMER: usize = 2;
+const WEB_MS: u32 = 500;
 const CHECKED: u32 = WM_APP + 10;
 /// Opens the update dialog once the window is there.
 const OPEN_UPDATE: u32 = WM_APP + 11;
 /// Tells the user that the update is installed.
 const SHOW_UPDATED: u32 = WM_APP + 12;
+/// Shows the page for web access.
+const SHOW_WEB: u32 = WM_APP + 13;
+const WEB_TAB: usize = 2;
 /// How long another manager window gets to close for an update.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 /// Well below the ten seconds that the installer waits for this program to end.
@@ -125,6 +133,8 @@ pub enum Purpose {
     Update,
     /// The installer of an update started this process and may still be finishing.
     Updated,
+    /// Open on the page for web access.
+    Web,
 }
 
 pub fn run(purpose: Purpose) -> u8 {
@@ -142,7 +152,7 @@ pub fn run(purpose: Purpose) -> u8 {
     let single = match single {
         Ok(Some(handle)) => handle,
         Ok(None) => {
-            activate(&class_name);
+            activate(&class_name, purpose == Purpose::Web);
             if purpose == Purpose::Update {
                 let text = t();
                 message_box(
@@ -179,6 +189,7 @@ pub fn run(purpose: Purpose) -> u8 {
         pending: RefCell::new(Some(services)),
         state: RefCell::new(None),
         missed_check: Cell::new(false),
+        warnings: RefCell::new(Vec::new()),
     };
     let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
     let title = wide(&fill(t().manager_window_title, &[("version", APP_VERSION)]));
@@ -217,6 +228,9 @@ pub fn run(purpose: Purpose) -> u8 {
             }
             Purpose::Updated => {
                 PostMessageW(window, SHOW_UPDATED, 0, 0);
+            }
+            Purpose::Web => {
+                PostMessageW(window, SHOW_WEB, 0, 0);
             }
         }
     }
@@ -315,7 +329,7 @@ fn single_instance(suffix: &str) -> io::Result<Option<Handle>> {
     Ok((!existed).then_some(handle))
 }
 
-fn activate(class_name: &str) {
+fn activate(class_name: &str, web: bool) {
     let class = wide(class_name);
     unsafe {
         let window = FindWindowW(class.as_ptr(), null());
@@ -326,6 +340,9 @@ fn activate(class_name: &str) {
             ShowWindow(window, SW_RESTORE);
         }
         SetForegroundWindow(window);
+        if web {
+            PostMessageW(window, SHOW_WEB, 0, 0);
+        }
     }
 }
 
@@ -341,8 +358,22 @@ fn start_daily_check(window: HWND) {
         });
 }
 
-fn banner_color(wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
-    if unsafe { GetDlgCtrlID(lparam as HWND) } != TEMP_BANNER {
+fn banner_color(shell: &Shell, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
+    let id = unsafe { GetDlgCtrlID(lparam as HWND) };
+    // The state is in use while a handler changes a text, which also asks for its color.
+    // Remember the last answer for that.
+    if let Ok(state) = shell.state.try_borrow() {
+        let warning = |manager: &Manager| manager.web.is_warning(&manager.ui, id);
+        if WebTab::owns(id) {
+            let warns = state.as_ref().is_some_and(warning);
+            let mut known = shell.warnings.borrow_mut();
+            known.retain(|other| *other != id);
+            if warns {
+                known.push(id);
+            }
+        }
+    }
+    if id != TEMP_BANNER && !shell.warnings.borrow().contains(&id) {
         return None;
     }
     let context = wparam as HDC;
@@ -358,6 +389,8 @@ struct Shell {
     state: RefCell<Option<Manager>>,
     /// A daily check finished while a dialog held the state; reload on the next refresh.
     missed_check: Cell<bool>,
+    /// The texts of the page for web access that were last shown as warnings.
+    warnings: RefCell<Vec<i32>>,
 }
 
 /// What `route` needs to know about a message.
@@ -418,6 +451,7 @@ pub(crate) struct Manager {
     pub(crate) launcher: PathBuf,
     tab: usize,
     skill: SkillTab,
+    web: WebTab,
     app_check: Receiver<Version>,
     app_update: Option<Version>,
 }
@@ -435,12 +469,16 @@ impl Manager {
             launcher,
             tab: 0,
             skill: SkillTab::new(),
+            web: WebTab::new(),
             app_check: start_app_check(),
             app_update: None,
         };
         manager.build();
         manager.reload(None);
-        unsafe { SetTimer(window, REFRESH_TIMER, REFRESH_MS, None) };
+        unsafe {
+            SetTimer(window, REFRESH_TIMER, REFRESH_MS, None);
+            SetTimer(window, WEB_TIMER, WEB_MS, None);
+        }
         start_daily_check(window);
         manager
     }
@@ -453,6 +491,7 @@ impl Manager {
         let tab = ui.add(WC_TABCONTROLW, "", WS_CLIPSIBLINGS, 0, TAB, HIDDEN);
         list::add_tab(tab, 0, text.tab_keys);
         list::add_tab(tab, 1, text.tab_skill);
+        list::add_tab(tab, WEB_TAB, text.tab_web);
         ui.label(INTRO, text.keys_intro, HIDDEN);
         ui.add(
             WC_LINK,
@@ -520,6 +559,7 @@ impl Manager {
             &CONNECTION_COLUMNS,
         );
         self.skill.build(ui);
+        self.web.build(ui);
     }
 
     /// Places every control from the top down, skipping hidden banners.
@@ -543,9 +583,14 @@ impl Manager {
         for id in &ALL_CONTROLS[1..] {
             ui.show(*id, keys);
         }
-        self.skill.show(ui, !keys);
+        self.skill.show(ui, self.tab == 1);
+        self.web.show(ui, self.tab == WEB_TAB);
         if !keys {
-            let bottom = self.skill.layout(ui, 44 + header);
+            let bottom = if self.tab == WEB_TAB {
+                self.web.layout(ui, 44 + header)
+            } else {
+                self.skill.layout(ui, 44 + header)
+            };
             self.resize_client(bottom);
             return;
         }
@@ -610,8 +655,13 @@ impl Manager {
     fn handle(&mut self, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
         match message {
             WM_COMMAND => {
-                if ((wparam >> 16) & 0xffff) as u32 == BN_CLICKED {
-                    self.command((wparam & 0xffff) as i32);
+                let (id, code) = ((wparam & 0xffff) as i32, ((wparam >> 16) & 0xffff) as u32);
+                if WebTab::owns(id) && code != BN_CLICKED {
+                    if self.web.changed(&self.ui, id, code) {
+                        self.layout();
+                    }
+                } else if code == BN_CLICKED {
+                    self.command(id);
                 }
                 Some(0)
             }
@@ -623,6 +673,17 @@ impl Manager {
             WM_TIMER if wparam == REFRESH_TIMER => {
                 self.refresh_connections();
                 self.receive_app_check();
+                Some(0)
+            }
+            WM_TIMER if wparam == WEB_TIMER => {
+                if self.tab == WEB_TAB && self.web.refresh(&self.ui) {
+                    self.layout();
+                }
+                Some(0)
+            }
+            SHOW_WEB => {
+                unsafe { SendMessageW(self.ui.item(TAB), TCM_SETCURSEL, WEB_TAB, 0) };
+                self.open_tab(WEB_TAB);
                 Some(0)
             }
             OPEN_UPDATE => {
@@ -660,6 +721,11 @@ impl Manager {
             id if SkillTab::owns(id) => {
                 self.skill.command(&self.ui, &self.services.dir, id);
             }
+            id if WebTab::owns(id) => {
+                let Self { web, ui, .. } = self;
+                web.command(ui, &self.services.dir, &self.launcher, id);
+                self.layout();
+            }
             _ => {}
         }
     }
@@ -677,12 +743,21 @@ impl Manager {
         }
         if id == TAB && header.code == TCN_SELCHANGE {
             let index = unsafe { SendMessageW(self.ui.item(TAB), TCM_GETCURSEL, 0, 0) };
-            self.tab = usize::try_from(index).unwrap_or(0);
-            if self.tab == 1 {
-                self.skill.reload(&self.ui, &self.services.dir);
-            }
-            self.layout();
+            self.open_tab(usize::try_from(index).unwrap_or(0));
         }
+    }
+
+    fn open_tab(&mut self, tab: usize) {
+        self.tab = tab;
+        match tab {
+            1 => self.skill.reload(&self.ui, &self.services.dir),
+            WEB_TAB => {
+                let names = self.names();
+                self.web.reload(&self.ui, &self.services.dir, &names);
+            }
+            _ => {}
+        }
+        self.layout();
     }
 
     fn rescale(&mut self, dpi: u32, suggested: RECT) {
@@ -690,7 +765,7 @@ impl Manager {
         for id in HEADER.into_iter().chain(ALL_CONTROLS) {
             self.ui.refont(id);
         }
-        for id in skill_tab::CONTROLS {
+        for id in skill_tab::CONTROLS.into_iter().chain(web_tab::CONTROLS) {
             self.ui.refont(id);
         }
         list::set_column_widths(self.ui.item(KEY_LIST), &self.ui, &KEY_COLUMNS);
@@ -787,6 +862,8 @@ impl Manager {
                 vec![
                     if connection.client.is_empty() {
                         text.unknown_client_name.to_owned()
+                    } else if connection.client == web::CLIENT_NAME {
+                        text.client_web_access.to_owned()
                     } else {
                         connection.client.clone()
                     },
@@ -984,7 +1061,11 @@ impl Manager {
         if new == old {
             return;
         }
-        match self.services.manager().rename(&old, &new) {
+        let renamed = self.services.manager().rename(&old, &new);
+        if renamed.is_ok() {
+            self.web.rename_key(&old, &new);
+        }
+        match renamed {
             Ok(_) => self.info(&fill(
                 text.renamed_notice,
                 &[("old", old.as_str()), ("new", new.as_str())],
@@ -1134,7 +1215,7 @@ unsafe extern "system" fn manager_proc(
             }
             0
         }
-        WM_CTLCOLORSTATIC => banner_color(wparam, lparam)
+        WM_CTLCOLORSTATIC => banner_color(shell, wparam, lparam)
             .unwrap_or_else(|| unsafe { DefWindowProcW(window, message, wparam, lparam) }),
         WM_CLOSE => {
             // While a dialog or slow work holds the state, destroying the window would pull
@@ -1149,6 +1230,7 @@ unsafe extern "system" fn manager_proc(
         WM_DESTROY => {
             unsafe {
                 KillTimer(window, REFRESH_TIMER);
+                KillTimer(window, WEB_TIMER);
                 PostQuitMessage(0);
             }
             0

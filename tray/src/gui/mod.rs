@@ -1,5 +1,6 @@
 //! Native Win32 windows for the manager and the CLI's key prompt.
 
+pub mod cloudflared_dialog;
 pub mod connect_dialog;
 pub mod dialogs;
 pub mod form;
@@ -8,12 +9,14 @@ pub mod list;
 pub mod manager;
 pub mod skill_tab;
 pub mod update_dialog;
+pub mod web_tab;
 
 use crate::clock::SystemClock;
 use crate::data::DataDir;
 use crate::keys::manager::KeyManager;
 use crate::keys::probe::GpuTwProber;
 use crate::keys::vault::CredentialVault;
+use crate::win::wide;
 use std::io;
 use std::mem::size_of;
 use std::ptr::{copy_nonoverlapping, null, null_mut};
@@ -23,10 +26,12 @@ use windows_sys::Win32::Graphics::Gdi::{
     CreateFontIndirectW, DeleteObject, COLOR_BTNFACE, HBRUSH, HFONT,
 };
 use windows_sys::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+    CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+use windows_sys::Win32::System::Memory::{
+    GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE, GMEM_ZEROINIT,
+};
 use windows_sys::Win32::UI::Controls::{
     InitCommonControlsEx, ICC_DATE_CLASSES, ICC_LINK_CLASS, ICC_LISTVIEW_CLASSES,
     ICC_PROGRESS_CLASS, ICC_STANDARD_CLASSES, ICC_TAB_CLASSES, INITCOMMONCONTROLSEX,
@@ -182,12 +187,43 @@ fn dispatch_until_quit() -> Option<i32> {
 }
 
 pub fn copy_text(owner: HWND, text: &str) -> bool {
+    copy(owner, text, false)
+}
+
+/// Copies a text that must not stay in the clipboard history or reach other devices.
+pub fn copy_secret(owner: HWND, text: &str) -> bool {
+    copy(owner, text, true)
+}
+
+/// Tells Windows and clipboard tools to leave the clipboard's content alone. It works
+/// without this, too, so failures do not matter.
+unsafe fn mark_as_secret() {
+    for format in [
+        "ExcludeClipboardContentFromMonitorProcessing",
+        "CanIncludeInClipboardHistory",
+        "CanUploadToCloudClipboard",
+    ] {
+        unsafe {
+            let id = RegisterClipboardFormatW(wide(format).as_ptr());
+            // A DWORD of zero.
+            let memory = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, size_of::<u32>());
+            if id == 0 || SetClipboardData(id, memory).is_null() {
+                GlobalFree(memory);
+            }
+        }
+    }
+}
+
+fn copy(owner: HWND, text: &str, secret: bool) -> bool {
     let units: Vec<u16> = text.encode_utf16().chain([0]).collect();
     unsafe {
         if OpenClipboard(owner) == 0 {
             return false;
         }
         let mut copied = EmptyClipboard() != 0;
+        if copied && secret {
+            mark_as_secret();
+        }
         if copied {
             let memory = GlobalAlloc(GMEM_MOVEABLE, units.len() * 2);
             let target = if memory.is_null() {

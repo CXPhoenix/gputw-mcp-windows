@@ -46,6 +46,7 @@ GPUtw 공식 MCP 서버를 Windows에서 실행하는 포터블 런처입니다.
 - [빠른 시작](https://cxphoenix.github.io/gputw-mcp-windows/ko/guide/getting-started)
 - [API 키](https://cxphoenix.github.io/gputw-mcp-windows/ko/guide/api-keys)
 - [GPUtw Skill](https://cxphoenix.github.io/gputw-mcp-windows/ko/guide/skill)
+- [브라우저 AI(MCP URL)](https://cxphoenix.github.io/gputw-mcp-windows/ko/guide/web-access)
 - [알림 영역](https://cxphoenix.github.io/gputw-mcp-windows/ko/guide/notification-area)
 - [보안 참고 사항](https://cxphoenix.github.io/gputw-mcp-windows/ko/guide/security)
 - [명령줄](https://cxphoenix.github.io/gputw-mcp-windows/ko/reference/cli)

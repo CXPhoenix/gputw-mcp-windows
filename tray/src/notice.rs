@@ -28,6 +28,8 @@ pub enum NoticeAction {
     Status,
     /// Opens the updater, or the download page where this copy cannot update itself.
     Download,
+    /// Opens the manager with its page for web access.
+    Web,
 }
 
 impl NoticeAction {
@@ -38,6 +40,7 @@ impl NoticeAction {
             NoticeAction::Manager => 2,
             NoticeAction::Status => 3,
             NoticeAction::Download => 4,
+            NoticeAction::Web => 5,
         }
     }
 
@@ -48,6 +51,7 @@ impl NoticeAction {
             2 => Some(NoticeAction::Manager),
             3 => Some(NoticeAction::Status),
             4 => Some(NoticeAction::Download),
+            5 => Some(NoticeAction::Web),
             _ => None,
         }
     }

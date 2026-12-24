@@ -46,6 +46,7 @@ GPUtw 官方 MCP 的 Windows 可攜啟動器。Rust 程式會在 MCP 用戶端�
 - [快速開始](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/guide/getting-started)
 - [API 金鑰](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/guide/api-keys)
 - [GPUtw Skill](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/guide/skill)
+- [瀏覽器 AI（MCP 網址）](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/guide/web-access)
 - [通知區域](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/guide/notification-area)
 - [安全注意事項](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/guide/security)
 - [命令列](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/reference/cli)

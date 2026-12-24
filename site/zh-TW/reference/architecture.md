@@ -7,6 +7,14 @@ MCP client ── stdio ── Rust launcher ── stdio ── Official GPUtw 
 
 MCP 用戶端會啟動 `gputw-mcp.exe --stdio`。Rust 啟動器為這個連線決定要用的金鑰，以內附的 Node.js 執行環境啟動 GPUtw 官方 MCP 伺服器，並透過 stdio 在兩者之間傳遞 MCP 訊息。同一個啟動器也為該 Windows 工作階段中的所有用戶端掌管通知區域圖示。
 
+供[瀏覽器 AI](../guide/web-access) 使用時，由 `gputw-mcp.exe --web` 取代 MCP 用戶端：
+
+```text
+Browser AI ── HTTPS ── Cloudflare ── cloudflared ── HTTP ── Rust launcher ── stdio ── Official GPUtw MCP
+```
+
+所有 HTTP 用戶端共用一個官方伺服器。設計理由見 [ADR 0007](https://github.com/CXPhoenix/gputw-mcp-windows/blob/main/docs/adr/0007-web-access-over-secret-url.md)。
+
 ## 本儲存庫維護的範圍 {#what-this-repository-maintains}
 
 本儲存庫維護 Windows 整合及打包。GPUtw 的 MCP 工具和 API 行為由 GPUtw 在自己的儲存庫維護。

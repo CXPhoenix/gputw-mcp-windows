@@ -46,6 +46,7 @@ GPUtw 公式 MCP サーバーを Windows で使うためのポータブルラン
 - [クイックスタート](https://cxphoenix.github.io/gputw-mcp-windows/ja/guide/getting-started)
 - [API キー](https://cxphoenix.github.io/gputw-mcp-windows/ja/guide/api-keys)
 - [GPUtw Skill](https://cxphoenix.github.io/gputw-mcp-windows/ja/guide/skill)
+- [ブラウザー AI（MCP の URL）](https://cxphoenix.github.io/gputw-mcp-windows/ja/guide/web-access)
 - [通知領域](https://cxphoenix.github.io/gputw-mcp-windows/ja/guide/notification-area)
 - [セキュリティ](https://cxphoenix.github.io/gputw-mcp-windows/ja/guide/security)
 - [コマンドライン](https://cxphoenix.github.io/gputw-mcp-windows/ja/reference/cli)

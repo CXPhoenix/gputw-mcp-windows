@@ -80,7 +80,7 @@ stdio に対応するほかの MCP クライアントでは、コマンドに `g
 
 ## GPUtw MCP Manager を開く {#open-gputw-mcp-manager}
 
-スタートメニューから **GPUtw MCP Manager** を開くか、`gputw-mcp.exe` をダブルクリックします。**Keys**（キー）タブには API キーと、それを使用中の接続が表示されます。**Skill** タブでは GPUtw Skill をプロジェクトに導入します。
+スタートメニューから **GPUtw MCP Manager** を開くか、`gputw-mcp.exe` をダブルクリックします。**Keys**（キー）タブには API キーと、それを使用中の接続が表示されます。**Skill** タブでは GPUtw Skill をプロジェクトに導入します。**Browser AI** タブではブラウザーの AI 用に URL を用意します。
 
 ::: info 注記
 アプリの画面は英語で表示されます。
@@ -105,4 +105,5 @@ stdio に対応するほかの MCP クライアントでは、コマンドに `g
 
 - [API キー](./api-keys): 名前付きキー、既定のキー、接続がどのキーを使うか。
 - [GPUtw Skill](./skill): AI アシスタントに GPUtw の使い方を教えます。
+- [ブラウザー AI](./web-access): claude.ai や ChatGPT などで使う URL。
 - [通知領域](./notification-area): アイコンとメニューに表示される内容。

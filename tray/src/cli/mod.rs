@@ -4,6 +4,7 @@ pub mod keys;
 pub mod skill;
 #[cfg(test)]
 mod testing;
+pub mod web;
 
 use crate::args;
 use crate::clock::{Clock, SystemClock};
@@ -141,6 +142,8 @@ impl Report {
 pub trait Prompt {
     /// `Ok(None)` when the person cancelled; `ErrorKind::InvalidData` when the input is not a key.
     fn secret(&mut self, name: &KeyName, from_stdin: bool) -> io::Result<Option<Secret>>;
+    /// The token of a Cloudflare tunnel, asked for in the same way.
+    fn tunnel_token(&mut self, from_stdin: bool) -> io::Result<Option<Secret>>;
     /// `None` when there is no interactive console to ask on.
     fn confirm(&mut self, question: &str) -> Option<bool>;
 }
@@ -153,36 +156,51 @@ fn invalid_key_input() -> io::Error {
 /// so an AI assistant can run the command without seeing the key.
 pub struct ConsolePrompt;
 
+/// Reads what was typed or piped, or asks `window` when there is no console.
+fn hidden_input(
+    question: &str,
+    from_stdin: bool,
+    window: impl FnOnce() -> Option<Secret>,
+) -> io::Result<Option<Secret>> {
+    if from_stdin {
+        let mut input = String::new();
+        io::stdin()
+            .lock()
+            .take(MAX_STDIN)
+            .read_to_string(&mut input)?;
+        let raw = Secret::new(input).ok_or_else(invalid_key_input)?;
+        return Secret::from_input(raw.expose())
+            .map(Some)
+            .ok_or_else(invalid_key_input);
+    }
+    if console::stdin_is_console() {
+        let mut err = io::stderr();
+        let _ = write!(err, "{question}");
+        let _ = err.flush();
+        let secret = console::read_hidden();
+        let _ = writeln!(err);
+        return match secret {
+            // Ctrl+C: the user cancelled, so the command exits with code 6.
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => Ok(None),
+            secret => secret?.map(Some).ok_or_else(invalid_key_input),
+        };
+    }
+    Ok(window())
+}
+
 impl Prompt for ConsolePrompt {
     fn secret(&mut self, name: &KeyName, from_stdin: bool) -> io::Result<Option<Secret>> {
-        if from_stdin {
-            let mut input = String::new();
-            io::stdin()
-                .lock()
-                .take(MAX_STDIN)
-                .read_to_string(&mut input)?;
-            let raw = Secret::new(input).ok_or_else(invalid_key_input)?;
-            return Secret::from_input(raw.expose())
-                .map(Some)
-                .ok_or_else(invalid_key_input);
-        }
-        if console::stdin_is_console() {
-            let mut err = io::stderr();
-            let _ = write!(
-                err,
-                "{}",
-                fill(t().cli_enter_secret, &[("name", name.as_str())])
-            );
-            let _ = err.flush();
-            let secret = console::read_hidden();
-            let _ = writeln!(err);
-            return match secret {
-                // Ctrl+C: the user cancelled, so the command exits with code 6.
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => Ok(None),
-                secret => secret?.map(Some).ok_or_else(invalid_key_input),
-            };
-        }
-        Ok(dialogs::prompt_secret(null_mut(), name))
+        let question = fill(t().cli_enter_secret, &[("name", name.as_str())]);
+        hidden_input(&question, from_stdin, || {
+            dialogs::prompt_secret(null_mut(), name)
+        })
+    }
+
+    fn tunnel_token(&mut self, from_stdin: bool) -> io::Result<Option<Secret>> {
+        let question = format!("{} ", t().web_token_prompt);
+        hidden_input(&question, from_stdin, || {
+            dialogs::prompt_tunnel_token(null_mut())
+        })
     }
 
     fn confirm(&mut self, question: &str) -> Option<bool> {
@@ -203,6 +221,8 @@ impl Prompt for ConsolePrompt {
 
 pub struct Context<'a> {
     pub vault: &'a dyn Vault,
+    /// The secrets of web access.
+    pub web_vault: &'a dyn Vault,
     pub prober: &'a dyn Prober,
     pub clock: &'a dyn Clock,
     pub dir: &'a DataDir,
@@ -304,6 +324,7 @@ fn dispatch(words: &[String], cx: &mut Context) -> Result<Report, Failure> {
         Some((command, rest)) if command == "key" => keys::run(rest, cx),
         Some((command, rest)) if command == "connections" => keys::connections(rest, cx),
         Some((command, rest)) if command == "skill" => skill::run(rest, cx),
+        Some((command, rest)) if command == "web" => web::run(rest, cx),
         Some((command, _)) if command == "--stdio" => Err(Failure::usage(t().cli_no_stdio)),
         Some((command, [])) if command == "--version" => {
             let version = env!("CARGO_PKG_VERSION");
@@ -354,9 +375,9 @@ fn emit(
 pub fn main(args: Vec<OsString>) -> u8 {
     let mut out = io::stdout().lock();
     let mut err = io::stderr().lock();
-    let services =
-        CredentialVault::current().and_then(|vault| DataDir::user().map(|dir| (vault, dir)));
-    let (vault, dir) = match services {
+    let services = CredentialVault::current()
+        .and_then(|vault| Ok((vault, CredentialVault::web()?, DataDir::user()?)));
+    let (vault, web_vault, dir) = match services {
         Ok(services) => services,
         Err(error) => {
             let _ = writeln!(err, "gputw-mcp-cli: {error}");
@@ -370,6 +391,7 @@ pub fn main(args: Vec<OsString>) -> u8 {
         .unwrap_or_default();
     let mut cx = Context {
         vault: &vault,
+        web_vault: &web_vault,
         prober: &GpuTwProber,
         clock: &SystemClock,
         dir: &dir,

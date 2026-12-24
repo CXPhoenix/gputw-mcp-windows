@@ -16,11 +16,12 @@ use crate::text::{fill, t};
 use crate::tray::{self, Tray};
 use crate::win::{event, shared, wide, Handle};
 use serde_json::Value;
+use std::ffi::OsString;
 use std::io::{self, BufRead, BufReader, Write};
 use std::mem::size_of_val;
 use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::ptr::null;
 use std::sync::mpsc::{self, Receiver};
 use std::sync::Arc;
@@ -40,18 +41,18 @@ const UNSAFE_NODE_VARIABLES: [&str; 4] = [
     "NODE_TLS_REJECT_UNAUTHORIZED",
 ];
 /// How long a refused connection keeps its own icon up to show why.
-const REFUSAL_NOTICE_TIME: Duration = Duration::from_secs(6);
+pub(crate) const REFUSAL_NOTICE_TIME: Duration = Duration::from_secs(6);
 /// How long a key notice waits for this group's tray icon to appear.
 const NOTICE_DELIVERY_WINDOW: Duration = Duration::from_secs(30);
 
-struct Group {
-    quit: Handle,
+pub(crate) struct Group {
+    pub(crate) quit: Handle,
     owner: Handle,
-    window_class: String,
+    pub(crate) window_class: String,
 }
 
 impl Group {
-    fn open() -> io::Result<Self> {
+    pub(crate) fn open() -> io::Result<Self> {
         let suffix = instance::suffix()?;
         let quit = shared(event(Some(&wide(&format!(
             "Local\\GPUtwMcp.Closing{suffix}"
@@ -71,14 +72,14 @@ impl Group {
     }
 }
 
-struct Signals {
-    ready: Handle,
-    client_closed: Handle,
-    output_done: Handle,
+pub(crate) struct Signals {
+    pub(crate) ready: Handle,
+    pub(crate) client_closed: Handle,
+    pub(crate) output_done: Handle,
 }
 
 impl Signals {
-    fn new() -> io::Result<Self> {
+    pub(crate) fn new() -> io::Result<Self> {
         Ok(Self {
             ready: event(None)?,
             client_closed: event(None)?,
@@ -87,13 +88,54 @@ impl Signals {
     }
 }
 
-struct Worker {
-    process: Child,
+/// A job whose processes end when its handle closes, however this process ends.
+pub(crate) fn kill_on_close_job() -> io::Result<Handle> {
+    let job = Handle::new(unsafe { CreateJobObjectW(null(), null()) })?;
+    let limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
+        BasicLimitInformation: JOBOBJECT_BASIC_LIMIT_INFORMATION {
+            LimitFlags: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    if unsafe {
+        SetInformationJobObject(
+            job.raw(),
+            JobObjectExtendedLimitInformation,
+            (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+            size_of_val(&limits) as u32,
+        )
+    } == 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(job)
+}
+
+/// A child process that never outlives this one.
+pub(crate) struct Worker {
+    pub(crate) process: Child,
     _job: Handle,
 }
 
 impl Worker {
-    fn start(signals: &Arc<Signals>, key: Option<&Secret>) -> io::Result<Self> {
+    pub(crate) fn spawn(command: &mut Command) -> io::Result<Self> {
+        let job = kill_on_close_job()?;
+        let worker = Self {
+            process: command.creation_flags(CREATE_NO_WINDOW).spawn()?,
+            _job: job,
+        };
+        if unsafe { AssignProcessToJobObject(worker._job.raw(), worker.raw()) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(worker)
+    }
+
+    /// Starts the official MCP server with its input and output still unconnected.
+    pub(crate) fn official(
+        key: Option<&Secret>,
+        without: impl IntoIterator<Item = OsString>,
+    ) -> io::Result<(Self, ChildStdin, ChildStdout)> {
         let bundle = std::env::current_exe()?.with_file_name("runtime");
         let node = bundle.join("node.exe");
         let entry = bundle.join("stdio.mjs");
@@ -102,44 +144,24 @@ impl Worker {
                 "Packaged runtime/node.exe or runtime/stdio.mjs is missing",
             ));
         }
-        let job = Handle::new(unsafe { CreateJobObjectW(null(), null()) })?;
-        let limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
-            BasicLimitInformation: JOBOBJECT_BASIC_LIMIT_INFORMATION {
-                LimitFlags: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        if unsafe {
-            SetInformationJobObject(
-                job.raw(),
-                JobObjectExtendedLimitInformation,
-                (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
-                size_of_val(&limits) as u32,
-            )
-        } == 0
-        {
-            return Err(io::Error::last_os_error());
-        }
-
         let mut command = Command::new(node);
         command
             .arg(entry)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .creation_flags(CREATE_NO_WINDOW);
+            .stderr(Stdio::inherit());
         apply_worker_env(&mut command, key);
-        let mut worker = Self {
-            process: command.spawn()?,
-            _job: job,
-        };
-        drop(command);
-        if unsafe { AssignProcessToJobObject(worker._job.raw(), worker.raw()) } == 0 {
-            return Err(io::Error::last_os_error());
+        for name in without {
+            command.env_remove(name);
         }
-        let mut input = worker.process.stdin.take().expect("piped stdin");
+        let mut worker = Self::spawn(&mut command)?;
+        let input = worker.process.stdin.take().expect("piped stdin");
         let output = worker.process.stdout.take().expect("piped stdout");
+        Ok((worker, input, output))
+    }
+
+    fn start(signals: &Arc<Signals>, key: Option<&Secret>) -> io::Result<Self> {
+        let (worker, mut input, output) = Self::official(key, [])?;
         let input_signals = Arc::clone(signals);
         thread::Builder::new()
             .name("MCP input".into())
@@ -162,11 +184,11 @@ impl Worker {
         Ok(worker)
     }
 
-    fn raw(&self) -> HANDLE {
+    pub(crate) fn raw(&self) -> HANDLE {
         self.process.as_raw_handle() as HANDLE
     }
 
-    fn stop(&mut self) {
+    pub(crate) fn stop(&mut self) {
         if !matches!(self.process.try_wait(), Ok(Some(_))) {
             let _ = self.process.kill();
             let _ = self.process.wait();
@@ -317,7 +339,7 @@ pub fn refusal_notice(error: &ResolveError) -> Notice {
     }
 }
 
-fn resolve_key(flag: Option<&KeyName>) -> Result<Resolution, ResolveError> {
+pub(crate) fn resolve_key(flag: Option<&KeyName>) -> Result<Resolution, ResolveError> {
     let vault = CredentialVault::for_instance(instance::current().ok().flatten().as_deref());
     let default = DataDir::user()
         .ok()
@@ -500,15 +522,25 @@ pub fn run(key: Option<KeyName>) -> io::Result<()> {
     };
     let _registration = connections::register(resolution.name.as_ref(), resolution.source).ok();
     let signals = Arc::new(Signals::new()?);
-    let mut worker = Worker::start(&signals, resolution.secret.as_ref())?;
+    let worker = Worker::start(&signals, resolution.secret.as_ref())?;
     drop(resolution.secret.take());
+    watch_over(&group, &signals, &resolution, worker)
+}
+
+/// Shows the tray icon and key notices for `worker` until it, its client or the group ends.
+pub(crate) fn watch_over(
+    group: &Group,
+    signals: &Signals,
+    resolution: &Resolution,
+    mut worker: Worker,
+) -> io::Result<()> {
     let watch = match (&resolution.name, resolution.source) {
         (Some(name), KeySource::Flag | KeySource::Default) => KeyWatch::start(name.clone()).ok(),
         _ => None,
     };
     let mut monitor = Monitor {
-        group: &group,
-        signals: &signals,
+        group,
+        signals,
         tray: None,
         owns_tray: false,
         source: resolution.source,

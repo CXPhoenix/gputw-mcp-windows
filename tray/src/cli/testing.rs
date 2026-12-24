@@ -34,6 +34,10 @@ impl Prompt for ScriptedPrompt {
         }
     }
 
+    fn tunnel_token(&mut self, _from_stdin: bool) -> io::Result<Option<Secret>> {
+        Ok(self.secrets.pop().as_deref().and_then(Secret::from_input))
+    }
+
     fn confirm(&mut self, _question: &str) -> Option<bool> {
         self.confirm
     }
@@ -47,6 +51,7 @@ pub struct Outcome {
 
 pub struct Harness {
     pub vault: MemoryVault,
+    pub web_vault: MemoryVault,
     pub prober: FixedProber,
     pub clock: FixedClock,
     pub dir: TestDir,
@@ -62,6 +67,7 @@ impl Harness {
     pub fn create() -> Self {
         Self {
             vault: MemoryVault::default(),
+            web_vault: MemoryVault::default(),
             prober: FixedProber::returning(Probe::Valid),
             clock: FixedClock::at(Date::new(2026, 12, 8).unwrap()),
             dir: TestDir::create(),
@@ -88,6 +94,7 @@ impl Harness {
         };
         let mut cx = Context {
             vault: &self.vault,
+            web_vault: &self.web_vault,
             prober: &self.prober,
             clock: &self.clock,
             dir: &self.dir.dir,
