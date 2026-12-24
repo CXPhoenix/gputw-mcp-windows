@@ -19,7 +19,7 @@ impl TestBundle {
         let root = dir.dir.root().join("skill");
         let mut list = Vec::new();
         for (path, content) in files {
-            let target = root.join(path.replace('/', "\\"));
+            let target = root.join(path.replace('/', std::path::MAIN_SEPARATOR_STR));
             fs::create_dir_all(target.parent().unwrap()).unwrap();
             fs::write(&target, content).unwrap();
             list.push(BundleFile {
@@ -52,7 +52,8 @@ impl TestProject {
     }
 
     pub fn file(&self, relative: &str) -> PathBuf {
-        self.path.join(relative.replace('/', "\\"))
+        self.path
+            .join(relative.replace('/', std::path::MAIN_SEPARATOR_STR))
     }
 
     pub fn read(&self, relative: &str) -> Option<String> {

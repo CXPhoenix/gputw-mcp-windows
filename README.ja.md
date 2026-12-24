@@ -9,10 +9,10 @@
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-147d85?style=flat-square)](https://cxphoenix.github.io/gputw-mcp-windows/ja/reference/architecture)
 [![GPUtw 公式リポジトリ](https://img.shields.io/badge/Upstream-GPUtw-2555b3?style=flat-square)](https://github.com/GPUtw-ai/GPUtw-Skill/releases)
 
-GPUtw 公式 MCP サーバーを Windows で使うためのポータブルランチャーです。MCP クライアントが接続すると、Rust 製のランチャーがサーバーを起動します。通知領域のアイコンで接続状況の確認、サーバーの停止、更新の確認ができます。配布ファイルには公式サーバーと、その実行に必要な Node.js を同梱しています。
+GPUtw 公式 MCP サーバーを Windows で使うためのポータブルランチャーです。MCP クライアントが接続すると、Rust 製のランチャーがサーバーを起動します。通知領域のアイコンで接続状況の確認、サーバーの停止、更新の確認ができます。配布ファイルには公式サーバーと、その実行に必要な Node.js を同梱しています。[Linux と macOS](#linux-と-macos) でも動作し、コマンドラインで管理します。
 
 > [!IMPORTANT]
-> **非公式アプリケーションです。** 本プロジェクトは GPUtw が開発・承認・サポートしているものではなく、GPUtw 公式 MCP サーバーを Windows 向けにパッケージしたものです。GPUtw プラットフォームや MCP サーバー自体の問題は GPUtw にお問い合わせください。
+> **非公式アプリケーションです。** 本プロジェクトは GPUtw が開発・承認・サポートしているものではなく、GPUtw 公式 MCP サーバーを Windows、Linux、macOS 向けにパッケージしたものです。GPUtw プラットフォームや MCP サーバー自体の問題は GPUtw にお問い合わせください。
 
 ## クイックスタート
 
@@ -39,11 +39,16 @@ GPUtw 公式 MCP サーバーを Windows で使うためのポータブルラン
 
 3. AI ツールを再起動し、`list-gpus` で公開 GPU カタログを取得するよう依頼します。stdio に対応するほかの MCP クライアントでは、コマンドに `gputw-mcp.exe` の絶対パス、引数に `--stdio` を指定します。
 
+### Linux と macOS
+
+Linux（x64 と arm64、glibc 2.28 以降）と macOS（Intel と Apple シリコン）向けのパッケージもあります。ローカル接続、名前付きキー、GPUtw Skill、Web アクセスを使えますが、通知領域のアイコン、GPUtw MCP Manager、アプリ内からの更新はありません。インストールはターミナルで行います。手順は [Linux と macOS](https://cxphoenix.github.io/gputw-mcp-windows/ja/guide/linux-macos) を参照してください。
+
 ## ドキュメント
 
 アプリの画面を含む完全なドキュメントは **[https://cxphoenix.github.io/gputw-mcp-windows/ja/](https://cxphoenix.github.io/gputw-mcp-windows/ja/)** にあります。各ページは Markdown または PDF でダウンロードでき、上部の「ダウンロード」メニューからドキュメント全体をひとつのファイルで入手できます。
 
 - [クイックスタート](https://cxphoenix.github.io/gputw-mcp-windows/ja/guide/getting-started)
+- [Linux と macOS](https://cxphoenix.github.io/gputw-mcp-windows/ja/guide/linux-macos)
 - [API キー](https://cxphoenix.github.io/gputw-mcp-windows/ja/guide/api-keys)
 - [GPUtw Skill](https://cxphoenix.github.io/gputw-mcp-windows/ja/guide/skill)
 - [ブラウザー AI（MCP の URL）](https://cxphoenix.github.io/gputw-mcp-windows/ja/guide/web-access)
@@ -57,7 +62,7 @@ GPUtw 公式 MCP サーバーを Windows で使うためのポータブルラン
 
 ## ライセンスとクレジット
 
-配布物の `licenses/` フォルダーには、GPUtw MCP、Node.js、同梱の依存関係に関するライセンスと著作権表記を収録しています。独自に管理している Windows ランチャー自体は [MIT ライセンス](LICENSE)で公開しています。
+配布物の `licenses/` フォルダーには、GPUtw MCP、Node.js、同梱の依存関係に関するライセンスと著作権表記を収録しています。独自に管理しているランチャー自体は [MIT ライセンス](LICENSE)で公開しています。
 
 ## 作者
 

@@ -1,6 +1,8 @@
-//! Files under `%LOCALAPPDATA%\GPUtw-MCP`, replaced through a temporary file.
+//! Files under `%LOCALAPPDATA%\GPUtw-MCP`, `~/Library/Application Support/GPUtw-MCP` or
+//! `~/.local/share/gputw-mcp`, replaced through a temporary file.
 
 use crate::instance;
+use crate::package::by_system;
 use serde_json::Value;
 use std::env;
 use std::fs;
@@ -8,6 +10,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 const MAX_FILE: u64 = 1_048_576;
+const NAME: &str = by_system("GPUtw-MCP", "GPUtw-MCP", "gputw-mcp");
 
 #[derive(Clone, Debug)]
 pub struct DataDir {
@@ -20,21 +23,44 @@ impl DataDir {
     }
 
     /// Test groups get their own subfolder and never touch the interactive user's files.
-    pub fn for_instance(local_app_data: &Path, instance: Option<&str>) -> Self {
-        let root = local_app_data.join("GPUtw-MCP");
+    pub fn for_instance(base: &Path, instance: Option<&str>) -> Self {
+        let root = base.join(NAME);
         Self::at(match instance {
             Some(name) => root.join(name),
             None => root,
         })
     }
 
-    pub fn user() -> io::Result<Self> {
-        let base = env::var_os("LOCALAPPDATA")
+    /// Where the system wants programs to keep the data of this user.
+    #[cfg(windows)]
+    pub fn base() -> io::Result<PathBuf> {
+        env::var_os("LOCALAPPDATA")
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
             .filter(|path| path.is_absolute())
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "LOCALAPPDATA is not set"))?;
-        Ok(Self::for_instance(&base, instance::current()?.as_deref()))
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "LOCALAPPDATA is not set"))
+    }
+
+    /// Does not look at `XDG_DATA_HOME`: MCP clients often start servers without it, and the
+    /// folder must be the same one that a terminal finds.
+    #[cfg(unix)]
+    pub fn base() -> io::Result<PathBuf> {
+        Ok(Self::home()?.join(by_system("", "Library/Application Support", ".local/share")))
+    }
+
+    #[cfg(unix)]
+    pub fn home() -> io::Result<PathBuf> {
+        #[allow(deprecated)] // Only its behaviour on Windows was the reason.
+        env::home_dir()
+            .filter(|path| path.is_absolute())
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no home folder"))
+    }
+
+    pub fn user() -> io::Result<Self> {
+        Ok(Self::for_instance(
+            &Self::base()?,
+            instance::current()?.as_deref(),
+        ))
     }
 
     pub fn root(&self) -> &Path {
@@ -57,7 +83,7 @@ impl DataDir {
     /// Replaces `file`. A file that exists but cannot be read or parsed is first copied to
     /// `<file>.bad`, and the write is refused when that copy fails.
     pub fn write_json(&self, file: &str, value: &Value) -> io::Result<()> {
-        fs::create_dir_all(&self.root)?;
+        create_private(&self.root)?;
         let target = self.root.join(file);
         if target.exists() && self.read_json(file).is_none() {
             fs::copy(&target, self.root.join(format!("{file}.bad")))?;
@@ -69,6 +95,15 @@ impl DataDir {
                 let _ = fs::remove_file(&temporary);
             })
     }
+}
+
+/// Creates `folder` and what is missing above it. Elsewhere than on Windows, only the user can
+/// look into the new folders.
+pub fn create_private(folder: &Path) -> io::Result<()> {
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.recursive(true).create(folder)
 }
 
 /// Writes and flushes to disk, so a crash after the rename cannot leave an empty file.
@@ -113,15 +148,22 @@ mod tests {
 
     #[test]
     fn instance_data_lives_in_a_subfolder() {
-        let base = Path::new(r"C:\Users\me\AppData\Local");
-        assert_eq!(
-            DataDir::for_instance(base, None).root(),
-            Path::new(r"C:\Users\me\AppData\Local\GPUtw-MCP")
-        );
+        let base = Path::new("base");
+        assert_eq!(DataDir::for_instance(base, None).root(), base.join(NAME));
         assert_eq!(
             DataDir::for_instance(base, Some("test-1")).root(),
-            Path::new(r"C:\Users\me\AppData\Local\GPUtw-MCP\test-1")
+            base.join(NAME).join("test-1")
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_the_user_can_look_into_the_data_folder() {
+        use std::os::unix::fs::PermissionsExt;
+        let test = TestDir::create();
+        test.dir.write_json("keys.json", &json!({})).unwrap();
+        let mode = fs::metadata(test.dir.root()).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
     }
 
     #[test]

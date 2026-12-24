@@ -702,6 +702,10 @@ fn open(project: &Path) -> Result<ProjectRoot, SkillError> {
 /// Runs the steps in their planned order, deletes first. On failure, reports how many steps
 /// had finished.
 fn commit(root: &ProjectRoot, prepared: &Prepared) -> Result<(), Interrupted> {
+    respell(root, prepared).map_err(|error| Interrupted {
+        done: 0,
+        error: SkillError::Io(error),
+    })?;
     for (done, step) in prepared.steps.iter().enumerate() {
         let result = if let Some(bytes) = prepared.contents.get(&step.dest) {
             root.write(&step.dest, bytes)
@@ -716,6 +720,33 @@ fn commit(root: &ProjectRoot, prepared: &Prepared) -> Result<(), Interrupted> {
                 done,
                 error: SkillError::Io(error),
             });
+        }
+    }
+    Ok(())
+}
+
+/// Moves installed files that the new version spells with other upper or lower case. The plan
+/// takes both spellings for one file, which they are not in a folder that minds case.
+fn respell(root: &ProjectRoot, prepared: &Prepared) -> io::Result<()> {
+    let Some(marker) = &prepared.marker else {
+        return Ok(());
+    };
+    for step in prepared.steps.iter().filter(|step| step.source.is_some()) {
+        let Some(old) = marker
+            .files
+            .keys()
+            .find(|old| **old != step.dest && plan::same_dest(old, &step.dest))
+        else {
+            continue;
+        };
+        // In a folder that ignores case, the new spelling already finds the file.
+        if root.read(&step.dest)?.is_some() {
+            continue;
+        }
+        if let Some(bytes) = root.read(old)? {
+            root.write(&step.dest, &bytes)?;
+            root.remove(old)?;
+            root.remove_empty_folders(old, prepared.kind.dir());
         }
     }
     Ok(())
@@ -816,11 +847,29 @@ fn still_listed(path: &Path, is_file: impl Fn(&Path) -> io::Result<bool>) -> boo
     }
     // A missing drive letter or an unreachable share also reads as "not found".
     let volume = path.ancestors().last().unwrap_or(path);
-    is_file(volume).is_err()
+    is_file(volume).is_err() || may_be_unmounted(path)
+}
+
+/// A disk that is not mounted leaves an empty folder or none. In the home folder, that much
+/// more likely means that the user has deleted the project.
+#[cfg(unix)]
+fn may_be_unmounted(path: &Path) -> bool {
+    let in_home = DataDir::home().is_ok_and(|home| path.starts_with(home));
+    path.is_absolute()
+        && !in_home
+        && fs::symlink_metadata(path).is_err()
+        && path.parent().is_none_or(|parent| {
+            fs::read_dir(parent).map_or(true, |mut entries| entries.next().is_none())
+        })
+}
+
+#[cfg(windows)]
+fn may_be_unmounted(_path: &Path) -> bool {
+    false
 }
 
 fn native(root: &Path, relative: &str) -> PathBuf {
-    root.join(relative.replace('/', "\\"))
+    root.join(relative.replace('/', std::path::MAIN_SEPARATOR_STR))
 }
 
 #[cfg(test)]
@@ -1128,7 +1177,7 @@ mod tests {
             .service(&v1)
             .install(&setup.project.path, &[Agent::Codex])
             .unwrap();
-        fs::write(v2.bundle.root.join(r"guides\b.md"), "tampered").unwrap();
+        fs::write(v2.bundle.root.join("guides/b.md"), "tampered").unwrap();
         assert!(matches!(
             setup.service(&v2).update(&setup.project.path, &Force::Nothing),
             Err(SkillError::Bundle(path)) if path == "guides/b.md"
@@ -1506,6 +1555,46 @@ mod tests {
         let status = setup.service(&v2).status(&setup.project.path).unwrap();
         assert_eq!(status.state(), SkillState::Latest);
         assert!(status.copies[0].deleted.is_empty());
+        let folder = setup.project.file(".agents/skills/gputw/guides");
+        assert_eq!(fs::read_dir(folder).unwrap().count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_empty_mount_point_keeps_its_projects() {
+        let test = TestDir::create();
+        let mount = test.dir.root().join("disk");
+        fs::create_dir_all(&mount).unwrap();
+        assert!(may_be_unmounted(&mount.join("project")));
+        fs::create_dir(mount.join("other")).unwrap();
+        assert!(!may_be_unmounted(&mount.join("project")));
+        assert!(!may_be_unmounted(&mount.join("other")));
+        let home = DataDir::home().unwrap();
+        assert!(!may_be_unmounted(&home.join("gputw-missing/project")));
+    }
+
+    #[test]
+    fn case_only_renames_keep_local_changes() {
+        let setup = Setup::new();
+        let v1 = TestBundle::create("1.3.0", &[("SKILL.md", "skill"), ("guides/Foo.md", "foo")]);
+        let v2 = TestBundle::create("1.4.0", &[("SKILL.md", "skill"), ("guides/foo.md", "new")]);
+        setup
+            .service(&v1)
+            .install(&setup.project.path, &[Agent::Codex])
+            .unwrap();
+        setup
+            .project
+            .write(".agents/skills/gputw/guides/Foo.md", "mine");
+        let report = setup
+            .service(&v2)
+            .update(&setup.project.path, &Force::Nothing)
+            .unwrap();
+        assert_eq!(
+            report.copies[0].files(&[Action::KeepChanged]),
+            [".agents/skills/gputw/guides/foo.md"]
+        );
+        let changed = ".agents/skills/gputw/guides/foo.md";
+        assert_eq!(setup.project.read(changed).as_deref(), Some("mine"));
     }
 
     #[test]
@@ -1667,6 +1756,11 @@ mod tests {
             .find(|root| fs::metadata(root).is_err())
         else {
             return;
+        };
+        #[cfg(unix)]
+        let drive = {
+            drop(drive);
+            format!("/mnt/gputw-mcp-missing-{}", std::process::id())
         };
         let setup = Setup::new();
         let v1 = TestBundle::create("1.3.0", &V1);

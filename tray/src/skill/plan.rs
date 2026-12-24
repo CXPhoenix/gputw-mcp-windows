@@ -77,7 +77,8 @@ impl Force {
     }
 }
 
-/// Project folders on Windows ignore case, so two spellings of a destination are one file.
+/// Project folders on Windows and usually on macOS ignore case, so two spellings of a
+/// destination are one file. Where they are two, `engine` moves the file to the new spelling.
 pub fn fold(dest: &str) -> String {
     dest.to_lowercase()
 }

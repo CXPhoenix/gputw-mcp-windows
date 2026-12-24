@@ -1,7 +1,8 @@
-//! Picks the interface language from the Windows display language.
+//! Picks the interface language from the display language of the system.
+//!
+//! Languages are Windows language IDs. Elsewhere the names of locales are translated to them.
 
 use std::sync::OnceLock;
-use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
@@ -60,9 +61,64 @@ fn langid() -> u16 {
     *LANGID.get_or_init(|| {
         let instance = crate::instance::current().ok().flatten();
         let value = std::env::var(OVERRIDE_VARIABLE).ok();
-        override_langid(instance.as_deref(), value.as_deref())
-            .unwrap_or_else(|| unsafe { GetUserDefaultUILanguage() })
+        override_langid(instance.as_deref(), value.as_deref()).unwrap_or_else(system_langid)
     })
+}
+
+#[cfg(windows)]
+fn system_langid() -> u16 {
+    unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() }
+}
+
+#[cfg(unix)]
+fn system_langid() -> u16 {
+    let locale = ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .into_iter()
+        .filter_map(|name| std::env::var(name).ok())
+        .find(|value| !value.is_empty())
+        .filter(|value| names_a_language(value));
+    #[cfg(target_os = "macos")]
+    let locale = locale.or_else(preferred_language);
+    langid_for(locale.as_deref().unwrap_or_default())
+}
+
+/// Not `C`, `POSIX` or only an encoding, which say nothing about the user.
+#[cfg(unix)]
+fn names_a_language(locale: &str) -> bool {
+    let name = locale.split(['.', '@']).next().unwrap_or_default();
+    !matches!(name, "" | "C" | "POSIX" | "UTF-8")
+}
+
+/// The first language in the settings of macOS, such as `zh-Hant-TW`.
+#[cfg(target_os = "macos")]
+fn preferred_language() -> Option<String> {
+    use core_foundation::array::CFArray;
+    use core_foundation::base::TCFType;
+    use core_foundation::string::CFString;
+    use core_foundation_sys::locale::CFLocaleCopyPreferredLanguages;
+    let languages = unsafe { CFLocaleCopyPreferredLanguages() };
+    if languages.is_null() {
+        return None;
+    }
+    let languages: CFArray<CFString> = unsafe { CFArray::wrap_under_create_rule(languages) };
+    languages.get(0).map(|language| language.to_string())
+}
+
+/// For names such as `zh_TW.UTF-8`, `zh-Hant-HK` or `ja_JP`.
+#[cfg(unix)]
+fn langid_for(locale: &str) -> u16 {
+    let name = locale.split(['.', '@']).next().unwrap_or_default();
+    let mut parts = name.split(['_', '-']);
+    let language = parts.next().unwrap_or_default().to_ascii_lowercase();
+    let parts: Vec<String> = parts.map(str::to_ascii_lowercase).collect();
+    let has = |names: &[&str]| parts.iter().any(|part| names.contains(&part.as_str()));
+    // A script says more than a region: `zh-Hans-HK` is Simplified Chinese.
+    let traditional = has(&["hant"]) || (has(&["tw", "hk", "mo"]) && !has(&["hans"]));
+    match language.as_str() {
+        "zh" if traditional => 0x0404,
+        "ja" => 0x0411,
+        _ => 0x0409,
+    }
 }
 
 pub fn ui_lang() -> Lang {
@@ -138,5 +194,44 @@ mod tests {
         assert_eq!(content_lang_for(0x0804), ContentLang::English);
         assert_eq!(content_lang_for(0x0409), ContentLang::English);
         assert_eq!(ContentLang::Japanese.status_path(), "/ja/status");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn locale_names_become_languages() {
+        for locale in [
+            "zh_TW.UTF-8",
+            "zh-Hant-TW",
+            "zh_HK",
+            "zh-Hant",
+            "zh_MO.Big5",
+        ] {
+            assert_eq!(
+                ui_lang_for(langid_for(locale)),
+                Lang::TraditionalChinese,
+                "{locale}"
+            );
+        }
+        for locale in [
+            "zh_CN.UTF-8",
+            "zh-Hans-TW",
+            "zh-Hans-HK",
+            "en_US",
+            "",
+            "ko_KR",
+        ] {
+            assert_eq!(
+                content_lang_for(langid_for(locale)),
+                ContentLang::English,
+                "{locale}"
+            );
+        }
+        assert_eq!(
+            content_lang_for(langid_for("ja_JP.eucJP")),
+            ContentLang::Japanese
+        );
+        for locale in ["C", "C.UTF-8", "POSIX", "UTF-8"] {
+            assert!(!names_a_language(locale), "{locale}");
+        }
     }
 }

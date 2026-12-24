@@ -2,7 +2,6 @@
 
 use crate::clock::{Clock, Date};
 use crate::data::DataDir;
-use crate::instance;
 use crate::keys::name::KeyName;
 use crate::keys::probe::{Probe, Prober};
 use crate::keys::secret::Secret;
@@ -11,43 +10,25 @@ use crate::keys::store::{KeyFile, KeyRecord, Reminder};
 use crate::keys::vault::{self, Vault};
 use crate::text::{fill, t};
 use crate::web::settings::Settings;
-use crate::win::{shared, wide, Handle};
 use std::fmt;
 use std::io;
-use std::ptr::null;
-use windows_sys::Win32::Foundation::{WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT};
-use windows_sys::Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject};
+use std::time::Duration;
+
+#[cfg(windows)]
+#[path = "manager/windows.rs"]
+mod system;
+#[cfg(unix)]
+#[path = "manager/unix.rs"]
+mod system;
+
+use system::KeysLock;
 
 pub const SESSION_PROBE_AGE: u64 = 60 * 60;
 pub const DAILY_PROBE_AGE: u64 = 24 * 60 * 60;
-/// Shown in place of the last four characters when Credential Manager cannot read a key.
+/// Shown in place of the last four characters when the key store cannot read a key.
 pub const UNREADABLE_TAIL: &str = "????";
 /// How long a `keys.json` update waits for another process to finish its own.
-const LOCK_WAIT_MS: u32 = 10_000;
-
-/// Serializes read-modify-write of `keys.json` across every `--stdio` process, the CLI and
-/// the manager window. The mutex is recursive, so `update` may call `load` while holding it.
-struct KeysLock(Handle);
-
-impl KeysLock {
-    fn acquire() -> io::Result<Self> {
-        let name = wide(&format!("Local\\GPUtwMcp.Keys{}", instance::suffix()?));
-        let mutex = shared(Handle::new(unsafe {
-            CreateMutexW(null(), 0, name.as_ptr())
-        })?)?;
-        match unsafe { WaitForSingleObject(mutex.raw(), LOCK_WAIT_MS) } {
-            WAIT_OBJECT_0 | WAIT_ABANDONED => Ok(Self(mutex)),
-            WAIT_TIMEOUT => Err(io::Error::from(io::ErrorKind::TimedOut)),
-            _ => Err(io::Error::last_os_error()),
-        }
-    }
-}
-
-impl Drop for KeysLock {
-    fn drop(&mut self) {
-        unsafe { ReleaseMutex(self.0.raw()) };
-    }
-}
+const LOCK_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Debug)]
 pub enum KeyError {
@@ -119,14 +100,14 @@ impl KeyManager<'_> {
     pub fn load(&self) -> io::Result<KeyFile> {
         let names = self.vault.names()?;
         let mut file = KeyFile::load(self.dir);
-        // An empty Credential Manager next to a keys.json that lists keys usually means this
+        // An empty key store next to a keys.json that lists keys usually means this
         // process cannot see the user's vault (for example a sandbox running as another
         // account). Drop the keys in memory only, so the default key, expiry dates and
         // reminder history survive.
         if !file.reconcile(&names) || names.is_empty() {
             return Ok(file);
         }
-        let _lock = KeysLock::acquire()?;
+        let _lock = KeysLock::acquire(self.dir)?;
         let mut file = KeyFile::load(self.dir);
         if file.reconcile(&names) {
             let _ = file.save(self.dir);
@@ -134,7 +115,7 @@ impl KeyManager<'_> {
         Ok(file)
     }
 
-    /// The file to change and save. With an empty Credential Manager this is the file as
+    /// The file to change and save. With an empty key store this is the file as
     /// stored, not reconciled, so a write does not drop the records `load` hides in memory.
     fn load_for_update(&self) -> io::Result<KeyFile> {
         let names = self.vault.names()?;
@@ -150,7 +131,7 @@ impl KeyManager<'_> {
         &self,
         change: impl FnOnce(&mut KeyFile) -> Result<T, KeyError>,
     ) -> Result<T, KeyError> {
-        let _lock = KeysLock::acquire()?;
+        let _lock = KeysLock::acquire(self.dir)?;
         let mut file = self.load_for_update()?;
         let value = change(&mut file)?;
         file.save(self.dir)?;
@@ -230,7 +211,7 @@ impl KeyManager<'_> {
     }
 
     pub fn rename(&self, old: &KeyName, new: &KeyName) -> Result<bool, KeyError> {
-        let _lock = KeysLock::acquire()?;
+        let _lock = KeysLock::acquire(self.dir)?;
         let mut file = self.load_for_update()?;
         if self.exists(new)? {
             return Err(KeyError::Exists(new.clone()));
@@ -761,6 +742,7 @@ mod tests {
         );
     }
 
+    #[cfg(windows)]
     #[test]
     fn a_failed_rename_leaves_the_key_where_it_was() {
         use std::os::windows::fs::OpenOptionsExt;

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping with GPUtw MCP for Windows. This is an unofficial, independently maintained launcher: it is not made, endorsed or supported by GPUtw. Problems with the GPUtw platform, its API or the MCP server itself belong with GPUtw, not here.
+Thanks for helping with GPUtw MCP for Windows, Linux and macOS. This is an unofficial, independently maintained launcher: it is not made, endorsed or supported by GPUtw. Problems with the GPUtw platform, its API or the MCP server itself belong with GPUtw, not here.
 
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). To report a vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening an issue.
 
@@ -9,7 +9,7 @@ Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). To repor
 Open a [bug report](https://github.com/CXPhoenix/gputw-mcp-windows/issues/new?template=bug_report.yml) and include:
 
 - the launcher version and the packaged `upstream.json`
-- your Windows version and MCP client (for example Codex or Claude Code)
+- your operating system with its version, and your MCP client (for example Codex or Claude Code)
 - the steps that reproduce the problem, what you expected and what happened
 
 Remove API keys and account-specific data from any logs or screenshots you share.
@@ -19,6 +19,8 @@ Remove API keys and account-specific data from any logs or screenshots you share
 Open a [feature request](https://github.com/CXPhoenix/gputw-mcp-windows/issues/new?template=feature_request.yml) before you start on a larger change, so we can agree on the approach first. Small fixes can go straight to a pull request.
 
 ## Development setup
+
+### Windows
 
 You need Windows x64, the Rust MSVC toolchain, the Windows SDK, PowerShell 7 and Windows `tar.exe`. The first build downloads the pinned upstream assets.
 
@@ -38,6 +40,30 @@ cargo clippy --locked --manifest-path tray/Cargo.toml --all-targets -- -D warnin
 ```
 
 For changes to stdio or the notification icon, also run the [desktop integration test](https://cxphoenix.github.io/gputw-mcp-windows/reference/build-and-test#desktop-integration-test) in an interactive Windows session.
+
+### Linux and macOS
+
+You need [Rust](https://rustup.rs) with the target of your computer, a C compiler, `tar`, Python 3.10+ and [PowerShell](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) 7.4 or later. On Linux, the package needs `musl-gcc` as well, which is in `musl-tools` on Debian and Ubuntu. On macOS, `xcode-select --install` installs the C compiler.
+
+| Computer | Rust target |
+| --- | --- |
+| Linux, x64 | `x86_64-unknown-linux-musl` |
+| Linux, arm64 | `aarch64-unknown-linux-musl` |
+| Mac with an Intel processor | `x86_64-apple-darwin` |
+| Mac with Apple silicon | `aarch64-apple-darwin` |
+
+```sh
+rustup target add x86_64-unknown-linux-musl
+pwsh ./package-unix.ps1
+cargo test --locked --manifest-path tray/Cargo.toml
+python3 -m unittest discover -s tests -p test_unix.py -v
+```
+
+The formatting and Clippy commands above are the same here. `test_unix.py` skips web access when there is no key store. On a Linux computer without a desktop, this runs it with a temporary one; it needs `dbus` and `gnome-keyring`:
+
+```sh
+bash .github/scripts/with-key-store.sh python3 -m unittest discover -s tests -p test_unix.py -v
+```
 
 ### Documentation
 

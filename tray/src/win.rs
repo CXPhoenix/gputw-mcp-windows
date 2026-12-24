@@ -18,8 +18,8 @@ use windows_sys::Win32::System::LibraryLoader::{
     SetDefaultDllDirectories, LOAD_LIBRARY_SEARCH_SYSTEM32,
 };
 use windows_sys::Win32::System::Threading::{
-    CreateEventW, GetCurrentProcess, OpenProcess, OpenProcessToken, SetEvent, WaitForSingleObject,
-    PROCESS_QUERY_LIMITED_INFORMATION,
+    CreateEventW, GetCurrentProcess, OpenProcess, OpenProcessToken, ResetEvent, SetEvent,
+    WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GetWindowThreadProcessId, MessageBoxW, MESSAGEBOX_RESULT, MESSAGEBOX_STYLE,
@@ -50,6 +50,11 @@ impl Handle {
 
     pub fn signal(&self) {
         unsafe { SetEvent(self.raw()) };
+    }
+
+    /// Makes an event unsignaled again.
+    pub fn reset(&self) {
+        unsafe { ResetEvent(self.raw()) };
     }
 }
 

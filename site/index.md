@@ -15,6 +15,9 @@ hero:
     - theme: alt
       text: Command line
       link: /reference/cli
+    - theme: alt
+      text: Linux and macOS
+      link: /guide/linux-macos
 infographic:
   heading: How it fits together
   flow:
@@ -33,7 +36,7 @@ infographic:
       linkText: Notification area
     - code: Keys
       title: Named API keys
-      lead: Keys live in Windows Credential Manager, and each connection can pick one by name.
+      lead: Keys live in Windows Credential Manager, or the key store of Linux or macOS, and each connection can pick one by name.
       points:
         - "<code>--stdio --key &lt;name&gt;</code> chooses a key; otherwise the default key"
         - Registration commands name the key and never contain it

@@ -1,7 +1,7 @@
 //! Web access: the official MCP server behind a URL, for AI assistants that run in a browser
 //! and can only be given an address (docs/adr/0007).
 //!
-//! `gputw-mcp.exe --web` runs it (`host`): a server on 127.0.0.1 (`server`) that passes MCP
+//! `gputw-mcp --web` runs it (`host`): a server on 127.0.0.1 (`server`) that passes MCP
 //! messages on (`bridge`), and, unless it serves this computer only, a Cloudflare Tunnel
 //! (`tunnel`). The manager and the CLI start and watch that process through `control`.
 
@@ -22,13 +22,13 @@ use settings::{Mode, Settings};
 /// What the connection list shows instead of the program that started web access.
 pub const CLIENT_NAME: &str = "web-access";
 
-/// Why web access ended or did not start. Also the exit code of `gputw-mcp.exe --web`.
+/// Why web access ended or did not start. Also the exit code of `gputw-mcp --web`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Ended {
     /// The user stopped it.
     Stopped = 0,
-    /// Something Windows or this program could not do; the log says what.
+    /// Something the system or this program could not do; the log says what.
     Failed = 1,
     AlreadyRunning = 10,
     PortInUse = 11,

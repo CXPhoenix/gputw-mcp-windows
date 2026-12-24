@@ -14,6 +14,8 @@ export const BASE = process.env.DOCS_BASE || '/gputw-mcp-windows/'
 export const SITE_URL = (process.env.DOCS_SITE_URL || 'https://cxphoenix.github.io') + BASE
 export const ZIP_NAME = 'GPUtw-MCP-windows-x64.zip'
 export const SETUP_NAME = 'GPUtw-MCP-windows-x64-setup.exe'
+export const LINUX_X64_NAME = 'GPUtw-MCP-linux-x64.tar.gz'
+export const LINUX_ARM64_NAME = 'GPUtw-MCP-linux-arm64.tar.gz'
 
 export * from './shared.mjs'
 import { SECTIONS } from './shared.mjs'

@@ -2,6 +2,8 @@
 
 claude.ai、ChatGPT 這類在瀏覽器裡使用的 AI 無法啟動你電腦上的程式，只能連到一個網址。**瀏覽器存取**會把 GPUtw 官方 MCP 伺服器放到網址後面，讓它們使用。
 
+本頁以 Windows 的「GPUtw MCP 管理」說明。Linux 與 macOS 以[命令列](./linux-macos#web-access)提供相同的功能。
+
 ::: warning 請把網址當成密碼保管
 網址裡有一段隨機密碼。拿到完整網址的人就能使用背後的金鑰，包括開啟會計費的 GPU。請使用權限盡量小的[具名金鑰](./api-keys)，不需要時就停止瀏覽器存取。
 :::
@@ -40,7 +42,7 @@ claude.ai、ChatGPT 這類在瀏覽器裡使用的 AI 無法啟動你電腦上�
 
 1. 在 Cloudflare 控制台建立類型為 **Cloudflared** 的 Tunnel，複製 token，或複製含有 token 的安裝指令。不需要執行那行指令。
 2. 為 Tunnel 新增 public hostname，例如 `mcp.example.com`，Service 填 `http://127.0.0.1:47820`。如果在管理視窗改了本機 port，這裡也要一起改。
-3. 在管理視窗選擇**固定網址**，填入 hostname，按**設定…**貼上 token。token 存放在 Windows 認證管理員。
+3. 在管理視窗選擇**固定網址**，填入 hostname，按 **設定…** 貼上 token。token 存放在 Windows 認證管理員。
 4. 按**啟動**，等狀態顯示網址可以使用，再[加入 AI 工具](#add-the-url)。
 
 <figure class="doc-figure">

@@ -9,10 +9,10 @@
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-147d85?style=flat-square)](https://cxphoenix.github.io/gputw-mcp-windows/reference/architecture)
 [![GPUtw upstream](https://img.shields.io/badge/Upstream-GPUtw-2555b3?style=flat-square)](https://github.com/GPUtw-ai/GPUtw-Skill/releases)
 
-A portable Windows launcher for the official GPUtw MCP server. The Rust launcher starts the server when an MCP client connects and gives you one notification-area icon to see its status, stop it, and check for updates. The package includes the official server and the Node.js runtime it uses.
+A portable Windows launcher for the official GPUtw MCP server. The Rust launcher starts the server when an MCP client connects and gives you one notification-area icon to see its status, stop it, and check for updates. The package includes the official server and the Node.js runtime it uses. It also runs on [Linux and macOS](#linux-and-macos), managed from the command line.
 
 > [!IMPORTANT]
-> **Unofficial application.** This project is not made, endorsed or supported by GPUtw. It only packages the official GPUtw MCP server for Windows. For problems with the GPUtw platform or the MCP server itself, contact GPUtw.
+> **Unofficial application.** This project is not made, endorsed or supported by GPUtw. It only packages the official GPUtw MCP server for Windows, Linux and macOS. For problems with the GPUtw platform or the MCP server itself, contact GPUtw.
 
 ## Quick start
 
@@ -39,11 +39,16 @@ A portable Windows launcher for the official GPUtw MCP server. The Rust launcher
 
 3. Restart the AI tool and ask it to query the public GPU catalog with `list-gpus`. For another stdio MCP client, use the absolute path to `gputw-mcp.exe` as the command and `--stdio` as its argument.
 
+### Linux and macOS
+
+There are packages for Linux (x64 and arm64, glibc 2.28 or later) and macOS (Intel and Apple silicon). They have local connections, named keys, the GPUtw Skill and web access, but no notification-area icon, GPUtw MCP Manager or in-app updates. Install them from a terminal: see [Linux and macOS](https://cxphoenix.github.io/gputw-mcp-windows/guide/linux-macos).
+
 ## Documentation
 
 The full documentation, with screenshots of the app, lives at **[https://cxphoenix.github.io/gputw-mcp-windows/](https://cxphoenix.github.io/gputw-mcp-windows/)**. Every page can be downloaded as Markdown or PDF, and the **Download** menu has the whole documentation in one file.
 
 - [Quick start](https://cxphoenix.github.io/gputw-mcp-windows/guide/getting-started)
+- [Linux and macOS](https://cxphoenix.github.io/gputw-mcp-windows/guide/linux-macos)
 - [API keys](https://cxphoenix.github.io/gputw-mcp-windows/guide/api-keys)
 - [GPUtw Skill](https://cxphoenix.github.io/gputw-mcp-windows/guide/skill)
 - [Browser AI (MCP URL)](https://cxphoenix.github.io/gputw-mcp-windows/guide/web-access)
@@ -57,7 +62,7 @@ The full documentation, with screenshots of the app, lives at **[https://cxphoen
 
 ## License and attribution
 
-The distribution includes the licenses and notices for GPUtw MCP, Node.js, and bundled dependencies in `licenses/`. The Windows launcher itself is released under the [MIT License](LICENSE).
+The distribution includes the licenses and notices for GPUtw MCP, Node.js, and bundled dependencies in `licenses/`. The launcher itself is released under the [MIT License](LICENSE).
 
 ## Author
 

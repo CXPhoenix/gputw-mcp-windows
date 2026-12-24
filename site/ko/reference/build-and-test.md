@@ -1,6 +1,6 @@
 # 빌드 및 테스트
 
-Windows x64, Rust MSVC 툴체인, Windows SDK, PowerShell 7, Windows의 `tar.exe`를 사용합니다. 첫 빌드에서는 고정된 버전의 공식 배포 파일을 다운로드할 수 있어야 합니다.
+Windows 패키지에는 Windows x64, Rust MSVC 툴체인, Windows SDK, PowerShell 7, Windows의 `tar.exe`를 사용합니다. 첫 빌드에서는 고정된 버전의 공식 배포 파일을 다운로드할 수 있어야 합니다.
 
 ```powershell
 .\package-windows.ps1
@@ -9,6 +9,17 @@ python -m unittest discover -s tests -v
 ```
 
 빌드 결과물은 `gputw-mcp.exe`와 `gputw-mcp-cli.exe`가 들어 있는 `dist/GPUtw-MCP`와 `dist/GPUtw-MCP-windows-x64.zip`입니다.
+
+## Linux와 macOS {#linux-and-macos}
+
+이 패키지들은 Linux 또는 macOS에서 빌드하며 PowerShell 7.4 이상, Rust, `tar`가 필요합니다. Linux에는 `musl-gcc`(Debian과 Ubuntu에서는 `musl-tools` 패키지)도, macOS에는 Xcode command line tools도 필요합니다. Rust 타깃은 처음에 한 번만 추가합니다. 예를 들어 `x86_64-unknown-linux-musl`이면 다음과 같습니다.
+
+```sh
+rustup target add x86_64-unknown-linux-musl
+pwsh ./package-unix.ps1
+```
+
+`-Platform`을 붙이지 않으면 스크립트는 현재 컴퓨터의 플랫폼용으로 빌드하고 `dist/GPUtw-MCP-<platform>.tar.gz`를 만듭니다. 다른 타깃은 `aarch64-unknown-linux-musl`, `x86_64-apple-darwin`, `aarch64-apple-darwin`입니다.
 
 ## 설치 프로그램 {#installer}
 
@@ -40,8 +51,8 @@ npm run build
 
 ## 기여하기 {#contributing}
 
-버그를 보고할 때 런처 버전, 패키지에 포함된 `upstream.json`, Windows 버전, MCP 클라이언트, 재현 절차를 함께 제공하세요. 공유하는 로그에서 API 키와 계정별 데이터를 제거하세요. stdio 또는 알림 영역 아이콘을 변경했다면 제출하기 전에 데스크톱 통합 테스트를 실행하세요.
+버그를 보고할 때 런처 버전, 패키지에 포함된 `upstream.json`, 운영 체제와 버전, MCP 클라이언트, 재현 절차를 함께 제공하세요. 공유하는 로그에서 API 키와 계정별 데이터를 제거하세요. stdio 또는 알림 영역 아이콘을 변경했다면 제출하기 전에 데스크톱 통합 테스트를 실행하세요.
 
 ## 라이선스 및 출처 표기 {#license-and-attribution}
 
-배포 패키지의 `licenses/` 폴더에는 GPUtw MCP, Node.js, 번들 의존성의 라이선스와 고지 사항이 들어 있습니다. 별도로 유지 관리하는 Windows 런처는 [MIT 라이선스](https://github.com/CXPhoenix/gputw-mcp-windows/blob/main/LICENSE)로 배포됩니다.
+배포 패키지의 `licenses/` 폴더에는 GPUtw MCP, Node.js, 번들 의존성의 라이선스와 고지 사항이 들어 있습니다. 별도로 유지 관리하는 런처는 [MIT 라이선스](https://github.com/CXPhoenix/gputw-mcp-windows/blob/main/LICENSE)로 배포됩니다.

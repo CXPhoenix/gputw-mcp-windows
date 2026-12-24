@@ -9,10 +9,10 @@
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio-147d85?style=flat-square)](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/reference/architecture)
 [![GPUtw 上游](https://img.shields.io/badge/Upstream-GPUtw-2555b3?style=flat-square)](https://github.com/GPUtw-ai/GPUtw-Skill/releases)
 
-GPUtw 官方 MCP 的 Windows 可攜啟動器。Rust 程式會在 MCP 用戶端連線時啟動伺服器，並用一個通知區圖示呈現狀態、提供關閉功能及檢查更新。套件已內附官方 MCP 和所需的 Node.js 執行環境。
+GPUtw 官方 MCP 的 Windows 可攜啟動器。Rust 程式會在 MCP 用戶端連線時啟動伺服器，並用一個通知區圖示呈現狀態、提供關閉功能及檢查更新。套件已內附官方 MCP 和所需的 Node.js 執行環境。它也能在 [Linux 與 macOS](#linux-與-macos) 上執行，以命令列管理。
 
 > [!IMPORTANT]
-> **非官方應用程式。** 本專案並非由 GPUtw 開發、背書或提供支援，只是把 GPUtw 官方 MCP 伺服器包裝成 Windows 版本。GPUtw 平台或 MCP 伺服器本身的問題，請直接洽詢 GPUtw。
+> **非官方應用程式。** 本專案並非由 GPUtw 開發、背書或提供支援，只是把 GPUtw 官方 MCP 伺服器包裝成 Windows、Linux 與 macOS 版本。GPUtw 平台或 MCP 伺服器本身的問題，請直接洽詢 GPUtw。
 
 ## 快速開始
 
@@ -39,11 +39,16 @@ GPUtw 官方 MCP 的 Windows 可攜啟動器。Rust 程式會在 MCP 用戶端�
 
 3. 重新開啟 AI 工具，請它透過 `list-gpus` 查詢公開 GPU 目錄。若使用其他支援 stdio 的 MCP 用戶端，請將命令設為 `gputw-mcp.exe` 的完整路徑，並加上 `--stdio` 參數。
 
+### Linux 與 macOS
+
+另有 Linux（x64 與 arm64，glibc 2.28 以上）與 macOS（Intel 與 Apple 晶片）的套件，提供本機連線、具名金鑰、GPUtw Skill 與瀏覽器存取，但沒有通知區圖示、「GPUtw MCP 管理」與程式內更新。請從終端機安裝，步驟見 [Linux 與 macOS](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/guide/linux-macos)。
+
 ## 使用文件
 
 完整的使用文件與 App 實際畫面截圖都在 **[https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/)**。每一頁都能下載成 Markdown 或 PDF，網站上方的「下載」選單也提供整份文件的單一檔案。
 
 - [快速開始](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/guide/getting-started)
+- [Linux 與 macOS](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/guide/linux-macos)
 - [API 金鑰](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/guide/api-keys)
 - [GPUtw Skill](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/guide/skill)
 - [瀏覽器 AI（MCP 網址）](https://cxphoenix.github.io/gputw-mcp-windows/zh-TW/guide/web-access)
@@ -57,7 +62,7 @@ GPUtw 官方 MCP 的 Windows 可攜啟動器。Rust 程式會在 MCP 用戶端�
 
 ## 授權與致謝
 
-套件的 `licenses/` 收錄 GPUtw MCP、Node.js 和內含相依套件的授權與聲明。本專案獨立維護的 Windows 啟動器採用 [MIT 授權](LICENSE)。
+套件的 `licenses/` 收錄 GPUtw MCP、Node.js 和內含相依套件的授權與聲明。本專案獨立維護的啟動器採用 [MIT 授權](LICENSE)。
 
 ## 作者
 

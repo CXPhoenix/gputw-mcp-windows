@@ -1,7 +1,7 @@
 //! `web …`: web access without the manager window.
 
 use super::keys::{extra_argument, key_name, no_positional};
-use super::{parse, Context, Exit, Failure, Report};
+use super::{parse, usage, Context, Exit, Failure, Report};
 use crate::text::{fill, t};
 use crate::web::cloudflared::{self, Pin};
 use crate::web::control;
@@ -21,7 +21,7 @@ const CHECK_LIMIT: Duration = Duration::from_secs(75);
 
 pub fn run(args: &[String], cx: &mut Context) -> Result<Report, Failure> {
     let Some((command, rest)) = args.split_first() else {
-        return Err(Failure::usage(t().cli_usage));
+        return Err(Failure::usage(usage()));
     };
     if command == "token" {
         return token(rest, cx);
@@ -37,7 +37,7 @@ pub fn run(args: &[String], cx: &mut Context) -> Result<Report, Failure> {
         "url" => url(cx),
         "renew" => renew(cx),
         "download" => download(),
-        _ => Err(Failure::usage(t().cli_usage)),
+        _ => Err(Failure::usage(usage())),
     }
 }
 
@@ -69,7 +69,7 @@ fn describe(status: Option<&Status>, cx: &Context) -> Result<(Value, String), Fa
         "tunnelToken": secrets::tunnel_token(cx.web_vault).map_err(Failure::io)?.is_some(),
         "cloudflared": cloudflared::is_present(),
     });
-    let mut lines = vec![crate::gui::web_tab::status_text(status)];
+    let mut lines = vec![state::status_text(status)];
     if let Some(url) = masked {
         lines.push(url);
         lines.push(text.cli_web_url_hint.to_owned());
@@ -158,7 +158,11 @@ fn url(cx: &Context) -> Result<Report, Failure> {
 
 fn renew(cx: &Context) -> Result<Report, Failure> {
     secrets::renew_url_secret(cx.web_vault).map_err(Failure::io)?;
-    control::announce_new_secret().map_err(Failure::io)?;
+    control::announce_new_secret().map_err(|error| {
+        let error = error.to_string();
+        let message = fill(t().cli_web_not_renewed, &[("error", &error)]);
+        Failure::error("not-renewed", message)
+    })?;
     Ok(Report::new(json!({ "renewed": true }), t().cli_web_renewed))
 }
 

@@ -37,6 +37,8 @@ GPUtw MCP Manager의 **Skill** 탭을 열고 **Install in folder…**(폴더에 
 
 `--agent claude,codex,gemini`로 AI 도구를 고를 수 있으며, 기본값은 세 가지 모두입니다.
 
+Linux와 macOS에서는 같은 명령을 [터미널에서 `gputw-mcp-cli`로](./linux-macos#install-the-skill) 실행합니다.
+
 ## Skill 설치 위치 {#where-the-skill-goes}
 
 | AI 도구 | 프로젝트 내 위치 |

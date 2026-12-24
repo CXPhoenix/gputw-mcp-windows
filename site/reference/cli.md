@@ -5,7 +5,7 @@ The package has two programs:
 - `gputw-mcp.exe` serves MCP to clients and opens GPUtw MCP Manager.
 - `gputw-mcp-cli.exe` is the console tool for keys and the Skill.
 
-Run them from the program folder: `%LOCALAPPDATA%\Programs\GPUtw-MCP` if you used the installer, or the `GPUtw-MCP` folder you extracted from the ZIP.
+Run them from the program folder: `%LOCALAPPDATA%\Programs\GPUtw-MCP` if you used the installer, or the `GPUtw-MCP` folder you extracted from the ZIP. [Linux and macOS](#linux-and-macos) have the same commands with a few differences.
 
 ## gputw-mcp.exe {#gputw-mcp-exe}
 
@@ -104,3 +104,15 @@ Key names use lowercase letters, digits, underscores and hyphens, start with a l
 | `web renew` | Replaces the secret of the URL. Earlier URLs stop working at once. |
 
 See [Browser AI](../guide/web-access) for the setup.
+
+## Linux and macOS {#linux-and-macos}
+
+The programs are called `gputw-mcp` and `gputw-mcp-cli`, without `.exe`. `gputw-mcp-cli` is a link to `gputw-mcp`, so `gputw-mcp key …` works too. These things differ:
+
+- There is no GPUtw MCP Manager: `gputw-mcp` needs an argument, and `--keys` is not available.
+- `key import-env` is not available.
+- `key command` prints a command for a POSIX shell instead of PowerShell.
+- `key add`, `key rotate` and `web token` need a terminal or `--stdin`. On Windows, they open a window when there is no console.
+- `connections` lists the connections of your account.
+
+See [Linux and macOS](../guide/linux-macos) for the installation and everything else.

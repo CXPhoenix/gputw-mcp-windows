@@ -15,6 +15,9 @@ hero:
     - theme: alt
       text: 命令列
       link: /zh-TW/reference/cli
+    - theme: alt
+      text: Linux 與 macOS
+      link: /zh-TW/guide/linux-macos
 infographic:
   heading: 各部分如何搭配
   flow:
@@ -33,7 +36,7 @@ infographic:
       linkText: 通知區域
     - code: Keys
       title: 具名金鑰
-      lead: 金鑰存放在 Windows 認證管理員，每個連線可以依名稱選用一支。
+      lead: 金鑰存放在 Windows 認證管理員，或 Linux、macOS 的金鑰儲存服務，每個連線可以依名稱選用一支。
       points:
         - "<code>--stdio --key &lt;name&gt;</code> 選擇金鑰；未指定時使用預設金鑰"
         - 登錄指令只寫金鑰名稱，一律不含金鑰本身

@@ -6,13 +6,13 @@ use crate::gui::dialogs;
 use crate::gui::form::{Controls, Rect};
 use crate::gui::{busy, copy_secret};
 use crate::keys::name::KeyName;
-use crate::keys::vault::CredentialVault;
+use crate::keys::vault::SystemVault;
 use crate::lang::{self, ContentLang};
 use crate::launch;
 use crate::text::{fill, t};
 use crate::web::control::{self, Running};
 use crate::web::settings::{parse_hostname, parse_port, Mode, Protocol, Settings};
-use crate::web::state::{self, Phase, Status};
+use crate::web::state::{self, service, status_text, Status};
 use crate::web::{cloudflared, host, secrets, Ended};
 use crate::win::message_box;
 use std::io;
@@ -91,28 +91,6 @@ fn guide_url(lang: ContentLang) -> &'static str {
             "https://cxphoenix.github.io/gputw-mcp-windows/ja/guide/web-access"
         }
         ContentLang::English => "https://cxphoenix.github.io/gputw-mcp-windows/guide/web-access",
-    }
-}
-
-/// What the user has to enter as the service of the hostname in Cloudflare.
-pub(crate) fn service(port: u16) -> String {
-    format!("http://127.0.0.1:{port}")
-}
-
-pub(crate) fn status_text(status: Option<&Status>) -> String {
-    let text = t();
-    let Some(status) = status else {
-        return text.web_status_off.to_owned();
-    };
-    match (status.phase, status.mode) {
-        (Phase::Starting, _) => text.web_status_starting.to_owned(),
-        (Phase::Checking, Mode::Fixed) => fill(
-            text.web_status_checking_fixed,
-            &[("service", &service(status.port))],
-        ),
-        (Phase::Checking, _) => text.web_status_checking_temporary.to_owned(),
-        (Phase::Ready, Mode::Local) => text.web_status_ready_local.to_owned(),
-        (Phase::Ready, _) => text.web_status_ready.to_owned(),
     }
 }
 
@@ -385,7 +363,7 @@ impl WebTab {
     }
 
     fn show_token(&self, ui: &Controls) {
-        let saved = CredentialVault::web()
+        let saved = SystemVault::web()
             .and_then(|vault| secrets::tunnel_token(&vault))
             .is_ok_and(|token| token.is_some());
         let text = if saved {
@@ -419,7 +397,7 @@ impl WebTab {
         };
         ui.set_text(STATUS, &text);
         let url = self.status.as_ref().and_then(|status| {
-            let secret = CredentialVault::web()
+            let secret = SystemVault::web()
                 .and_then(|vault| secrets::existing_url_secret(&vault))
                 .ok()??;
             status.masked_url(&secret)
@@ -487,7 +465,7 @@ impl WebTab {
             RENEW => self.renew(ui),
             TOKEN_SET => self.set_token(ui),
             TOKEN_CLEAR => {
-                let cleared = CredentialVault::web()
+                let cleared = SystemVault::web()
                     .and_then(|vault| secrets::remove_tunnel_token(&vault).map(|_| ()));
                 self.show_token(ui);
                 cleared
@@ -544,7 +522,7 @@ impl WebTab {
             ui.set_text(HOSTNAME, hostname);
         }
         if settings.mode == Mode::Fixed {
-            let vault = CredentialVault::web()?;
+            let vault = SystemVault::web()?;
             if secrets::tunnel_token(&vault)?.is_none() {
                 self.set_token(ui)?;
                 if secrets::tunnel_token(&vault)?.is_none() {
@@ -586,7 +564,7 @@ impl WebTab {
     }
 
     fn copy(&self, ui: &Controls) -> io::Result<()> {
-        let secret = secrets::existing_url_secret(&CredentialVault::web()?)?;
+        let secret = secrets::existing_url_secret(&SystemVault::web()?)?;
         let url = secret.and_then(|secret| self.status.as_ref()?.url(&secret));
         if url.is_some_and(|url| copy_secret(ui.window, &url)) {
             // The state stays readable: the URL may not work yet.
@@ -607,7 +585,7 @@ impl WebTab {
             0,
         );
         if answer == Some(1) {
-            secrets::renew_url_secret(&CredentialVault::web()?)?;
+            secrets::renew_url_secret(&SystemVault::web()?)?;
             control::announce_new_secret()?;
             self.show_status(ui);
         }
@@ -616,7 +594,7 @@ impl WebTab {
 
     fn set_token(&self, ui: &Controls) -> io::Result<()> {
         if let Some(token) = dialogs::prompt_tunnel_token(ui.window) {
-            secrets::save_tunnel_token(&CredentialVault::web()?, &token)?;
+            secrets::save_tunnel_token(&SystemVault::web()?, &token)?;
             // It was most likely pasted.
             crate::gui::clear_clipboard(ui.window);
         }
@@ -637,6 +615,7 @@ fn select(ui: &Controls, id: i32, index: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::web::state::Phase;
 
     #[test]
     fn a_connected_tunnel_is_not_called_working_before_its_url_is() {

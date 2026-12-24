@@ -88,20 +88,28 @@ impl ProjectList {
     }
 }
 
-/// Windows paths compare without regard to case or a trailing separator.
+/// Paths on Windows and, by default, on macOS compare without regard to case. A trailing
+/// separator never matters.
 pub fn same_path(first: &Path, second: &Path) -> bool {
-    let normalize = |path: &Path| path.to_string_lossy().trim_end_matches('\\').to_lowercase();
+    if cfg!(target_os = "linux") {
+        return first == second;
+    }
+    let normalize = |path: &Path| {
+        path.to_string_lossy()
+            .trim_end_matches(std::path::MAIN_SEPARATOR)
+            .to_lowercase()
+    };
     normalize(first) == normalize(second)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::TestDir;
 
+    #[cfg(windows)]
     #[test]
     fn projects_round_trip_and_keep_pins() {
-        let test = TestDir::create();
+        let test = crate::data::TestDir::create();
         let mut list = ProjectList::default();
         list.add(Path::new(r"C:\work\b"));
         list.add(Path::new(r"C:\work\A"));
@@ -118,15 +126,16 @@ mod tests {
 
     #[test]
     fn relative_and_malformed_entries_are_dropped() {
+        let absolute = if cfg!(windows) { r"C:\ok" } else { "/ok" };
         let list = ProjectList::from_json(&json!({ "projects": [
             { "path": "relative\\folder" },
             { "pinned": true },
-            { "path": "C:\\ok", "pinned": "yes" },
+            { "path": absolute, "pinned": "yes" },
         ]}));
         assert_eq!(
             list.entries,
             [ProjectEntry {
-                path: PathBuf::from(r"C:\ok"),
+                path: PathBuf::from(absolute),
                 pinned: false
             }]
         );
@@ -134,5 +143,16 @@ mod tests {
             ProjectList::from_json(&json!("bad")),
             ProjectList::default()
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn case_matters_where_the_system_says_so() {
+        let mut list = ProjectList::default();
+        list.add(Path::new("/work/a"));
+        list.add(Path::new("/work/a/"));
+        list.add(Path::new("/work/A"));
+        let expected = if cfg!(target_os = "linux") { 2 } else { 1 };
+        assert_eq!(list.entries.len(), expected);
     }
 }

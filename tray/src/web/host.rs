@@ -1,36 +1,33 @@
-//! The process behind `gputw-mcp.exe --web`.
+//! The process behind `gputw-mcp --web`.
 
 use super::bridge::{probe_path, Bridge, Mcp};
+use super::control::Request;
 use super::settings::{Mode, Settings};
 use super::state::{Phase, Publisher, Status};
 use super::tunnel::{self, Sign};
 use super::{cloudflared, control, port, secrets, server, Ended, CLIENT_NAME};
 use crate::clock::{format_local, Clock, SystemClock};
 use crate::connections;
-use crate::data::DataDir;
+use crate::data::{create_private, DataDir};
 use crate::http;
 use crate::instance;
 use crate::keys::resolve::{self, KeySource};
 use crate::keys::secret::Secret;
-use crate::keys::vault::CredentialVault;
-use crate::notice::{self, Notice, NoticeAction};
+use crate::keys::vault::SystemVault;
+use crate::notice::{Notice, NoticeAction, Outlet};
 use crate::session::{self, Group, Signals, Worker};
 use crate::text::t;
-use crate::update::download::Verified;
-use crate::win::{shared, Handle};
+use crate::verified::Verified;
 use std::env;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::ptr::null;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
-use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
-use windows_sys::Win32::System::Threading::{CreateMutexW, ResetEvent};
 
 /// Next to the launcher's other data. It starts anew with every start.
 pub const LOG_NAME: &str = "web-access.log";
@@ -73,7 +70,7 @@ struct Log {
 
 impl Log {
     fn create(folder: &Path) -> Self {
-        let file = fs::create_dir_all(folder)
+        let file = create_private(folder)
             .and_then(|()| File::create(folder.join(LOG_NAME)))
             .ok();
         Self {
@@ -91,7 +88,7 @@ impl Log {
         for secret in lock(&self.secrets).iter() {
             line = line.replace(secret.expose(), "…");
         }
-        line.push_str("\r\n");
+        line.push_str(if cfg!(windows) { "\r\n" } else { "\n" });
         let mut file = lock(&self.file);
         let Some(file) = file.as_mut() else {
             return;
@@ -167,9 +164,9 @@ struct Supervisor {
     mcp: Arc<Mcp>,
     probe: String,
     log: Arc<Log>,
-    window_class: String,
-    stop: Handle,
-    renew: Handle,
+    outlet: Outlet,
+    stop: Request,
+    renew: Request,
 }
 
 pub fn run() -> u8 {
@@ -178,7 +175,7 @@ pub fn run() -> u8 {
         Err(_) => return Ended::Failed as u8,
     };
     // Before the log, which the process that already runs is writing.
-    let _single = match single(&suffix) {
+    let _single = match control::single(&suffix) {
         Ok(Some(single)) => single,
         Ok(None) => return Ended::AlreadyRunning as u8,
         Err(_) => return Ended::Failed as u8,
@@ -199,35 +196,24 @@ fn failed(log: &Log, what: &str, error: &dyn std::fmt::Display, ended: Ended) ->
     ended
 }
 
-/// `None` when web access already runs in this group.
-fn single(suffix: &str) -> io::Result<Option<Handle>> {
-    let name = control::mutex_name(suffix);
-    let raw = unsafe { CreateMutexW(null(), 0, name.as_ptr()) };
-    let existed = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
-    let handle = shared(Handle::new(raw)?)?;
-    Ok((!existed).then_some(handle))
-}
-
 fn prepare(suffix: &str, log: &Arc<Log>) -> Result<Ended, Ended> {
     let other =
         |what: &'static str| move |error: io::Error| failed(log, what, &error, Ended::Failed);
     let group = Group::open().map_err(other("group"))?;
-    if group.quit.is_set().map_err(other("group"))? {
+    if group.is_closing().map_err(other("group"))? {
         return Err(Ended::Stopped);
     }
-    let (stop, renew) = control::stop_event(suffix)
-        .and_then(|stop| Ok((stop, control::renew_event(suffix)?)))
+    let (stop, renew) = control::stop_request(suffix)
+        .and_then(|stop| Ok((stop, control::renew_request(suffix)?)))
         .map_err(other("events"))?;
     // Left set if someone asked the previous process to stop a moment too late.
-    unsafe {
-        ResetEvent(stop.raw());
-        ResetEvent(renew.raw());
-    }
+    stop.reset();
+    renew.reset();
 
     let dir = DataDir::user().map_err(other("data folder"))?;
     let mut settings = Settings::load(&dir).map_err(other("settings"))?;
     log.note(&format!("starting: {}", settings.to_json()));
-    let vault = CredentialVault::web().map_err(other("vault"))?;
+    let vault = SystemVault::web().map_err(other("vault"))?;
     let secret = secrets::url_secret(&vault).map_err(other("URL secret"))?;
     log.hide(&secret);
     let tools = settings
@@ -246,6 +232,9 @@ fn prepare(suffix: &str, log: &Arc<Log>) -> Result<Ended, Ended> {
     }
     let mut resolution = session::resolve_key(settings.key.as_ref())
         .map_err(|error| failed(log, "key", &error, Ended::Key))?;
+    if let (true, Some(problem)) = (cfg!(unix), &resolution.skipped) {
+        return Err(failed(log, "key", problem, Ended::Key));
+    }
     // Only a key the user has named may stand behind a URL. The old user variable would
     // step in unnoticed when no default key is set.
     if resolution.source == KeySource::Registry {
@@ -313,7 +302,7 @@ fn prepare(suffix: &str, log: &Arc<Log>) -> Result<Ended, Ended> {
         mcp,
         probe,
         log: Arc::clone(log),
-        window_class: group.window_class.clone(),
+        outlet: group.outlet.clone(),
         stop,
         renew,
     };
@@ -339,9 +328,7 @@ fn prepare(suffix: &str, log: &Arc<Log>) -> Result<Ended, Ended> {
             action: NoticeAction::Web,
             warning: true,
         };
-        if !notice::deliver(&group.window_class, &notice) {
-            notice::show_alone(&notice, session::REFUSAL_NOTICE_TIME);
-        }
+        group.outlet.show(&notice, session::REFUSAL_NOTICE_TIME);
     }
     Ok(ended)
 }
@@ -361,7 +348,7 @@ fn is_foreign(name: &OsStr) -> bool {
 }
 
 /// Everything a tunnel needs, checked before anything is started.
-fn find_tools(settings: &Settings, vault: &CredentialVault, log: &Log) -> Result<Tools, Ended> {
+fn find_tools(settings: &Settings, vault: &SystemVault, log: &Log) -> Result<Tools, Ended> {
     let token = if settings.mode == Mode::Fixed {
         if settings.hostname.is_none() {
             return Err(Ended::NoHostname);
@@ -454,8 +441,8 @@ impl Supervisor {
     /// Also takes over a renewed secret.
     fn should_stop(&self) -> bool {
         if self.renew.is_set().unwrap_or(false) {
-            unsafe { ResetEvent(self.renew.raw()) };
-            let secret = CredentialVault::web()
+            self.renew.reset();
+            let secret = SystemVault::web()
                 .and_then(|vault| secrets::existing_url_secret(&vault))
                 .ok()
                 .flatten();
@@ -736,14 +723,14 @@ impl Supervisor {
             action: NoticeAction::Web,
             warning: true,
         };
-        let class = self.window_class.clone();
+        let outlet = self.outlet.clone();
         let _ = thread::Builder::new()
             .name("GPUtw web notice".into())
             .spawn(move || {
                 let deadline = Instant::now() + NOTICE_WINDOW;
-                while !notice::deliver(&class, &notice) {
+                while !outlet.deliver(&notice) {
                     if Instant::now() >= deadline {
-                        notice::show_alone(&notice, session::REFUSAL_NOTICE_TIME);
+                        outlet.show(&notice, session::REFUSAL_NOTICE_TIME);
                         return;
                     }
                     thread::sleep(Duration::from_millis(500));

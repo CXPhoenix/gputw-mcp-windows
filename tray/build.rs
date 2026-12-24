@@ -1,4 +1,7 @@
 fn main() {
+    if std::env::var_os("CARGO_CFG_WINDOWS").is_none() {
+        return;
+    }
     for path in [
         "windows.rc",
         "gputw-mcp.manifest",

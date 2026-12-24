@@ -1,21 +1,34 @@
-#![windows_subsystem = "windows"]
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
-use gputw_mcp::gui::manager::Purpose;
 use gputw_mcp::keys::name::KeyName;
+use gputw_mcp::package::PRODUCT;
 use gputw_mcp::text::t;
-use gputw_mcp::{args, gui, session, updates, web, win};
+use gputw_mcp::{args, session, updates, web};
+#[cfg(unix)]
+use gputw_mcp::{cli, unix::process};
+#[cfg(windows)]
+use gputw_mcp::{gui, gui::manager::Purpose, win};
 use std::env;
 use std::ffi::OsString;
+#[cfg(unix)]
+use std::path::Path;
 use std::process::ExitCode;
+#[cfg(windows)]
 use std::ptr::null_mut;
+#[cfg(windows)]
 use windows_sys::Win32::UI::WindowsAndMessaging::MB_ICONINFORMATION;
 
 fn main() -> ExitCode {
+    #[cfg(windows)]
     if let Err(error) = win::harden_dll_search() {
         eprintln!("GPUtw MCP: {error}");
         return ExitCode::FAILURE;
     }
     let arguments: Vec<OsString> = env::args_os().skip(1).collect();
+    #[cfg(unix)]
+    if is_cli(&arguments) {
+        return ExitCode::from(cli::main(arguments));
+    }
     if args::contains_secret(&arguments) {
         eprintln!("GPUtw MCP: {}", t().secret_argument);
         return ExitCode::from(2);
@@ -29,7 +42,7 @@ fn main() -> ExitCode {
             } else {
                 ""
             };
-            println!("GPUtw MCP for Windows {}{mark}", env!("CARGO_PKG_VERSION"));
+            println!("{PRODUCT} {}{mark}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
         Some("--check-updates") => match updates::check() {
@@ -46,18 +59,30 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        #[cfg(windows)]
         Some("key" | "skill") => {
             win::message_box(null_mut(), "GPUtw MCP", t().use_cli, MB_ICONINFORMATION);
             ExitCode::from(2)
         }
+        #[cfg(windows)]
         None | Some("--keys") => ExitCode::from(gui::manager::run(Purpose::Open)),
+        #[cfg(windows)]
         Some("--web-access") => ExitCode::from(gui::manager::run(Purpose::Web)),
         Some("--web") if arguments.len() == 1 => ExitCode::from(web::host::run()),
+        #[cfg(windows)]
         Some("--update") if is_group(&arguments[1..]) => {
             ExitCode::from(gui::manager::run(Purpose::Update))
         }
+        #[cfg(windows)]
         Some("--updated") if is_group(&arguments[1..]) => {
             ExitCode::from(gui::manager::run(Purpose::Updated))
+        }
+        #[cfg(unix)]
+        Some(process::GUARD) if arguments.len() == 2 => {
+            match process::guard(&arguments[1].to_string_lossy()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            }
         }
         _ => {
             eprintln!("{}", t().gui_usage);
@@ -66,8 +91,22 @@ fn main() -> ExitCode {
     }
 }
 
+/// Elsewhere than on Windows one program does both jobs. `gputw-mcp-cli` is a link to it, and
+/// its commands also work without the link.
+#[cfg(unix)]
+fn is_cli(arguments: &[OsString]) -> bool {
+    let named_cli = env::args_os()
+        .next()
+        .is_some_and(|name| Path::new(&name).file_name() == Some("gputw-mcp-cli".as_ref()));
+    let is_command = arguments
+        .first()
+        .is_some_and(|first| first == "--json" || !first.to_string_lossy().starts_with('-'));
+    named_cli || is_command
+}
+
 /// Whether nothing follows. Explorer does not pass on `GPUTW_MCP_INSTANCE`, so in builds for
 /// update tests a test group can follow as `--instance <name>`.
+#[cfg(windows)]
 fn is_group(rest: &[OsString]) -> bool {
     match rest {
         [] => true,

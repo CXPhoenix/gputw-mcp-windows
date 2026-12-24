@@ -15,6 +15,9 @@ hero:
     - theme: alt
       text: 명령줄
       link: /ko/reference/cli
+    - theme: alt
+      text: Linux와 macOS
+      link: /ko/guide/linux-macos
 infographic:
   heading: 전체 구성
   flow:
@@ -33,7 +36,7 @@ infographic:
       linkText: 알림 영역
     - code: Keys
       title: 이름 있는 API 키
-      lead: 키는 Windows 자격 증명 관리자에 저장되며, 각 연결은 이름으로 키를 고를 수 있습니다.
+      lead: 키는 Windows 자격 증명 관리자 또는 Linux나 macOS의 키 저장소에 저장되며, 각 연결은 이름으로 키를 고를 수 있습니다.
       points:
         - "<code>--stdio --key &lt;name&gt;</code>로 키를 선택하고, 지정하지 않으면 기본 키를 사용"
         - 등록 명령에는 키 이름만 들어가고 키 자체는 절대 들어가지 않음

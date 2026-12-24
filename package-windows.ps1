@@ -17,66 +17,20 @@ $manifest = Join-Path $repo 'tray/Cargo.toml'
 $launcher = Join-Path $repo 'tray/target/release/gputw-mcp.exe'
 $cli = Join-Path $repo 'tray/target/release/gputw-mcp-cli.exe'
 $upstreamPath = Join-Path $repo 'upstream.json'
-$upstream = Get-Content -Raw -LiteralPath $upstreamPath | ConvertFrom-Json -AsHashtable
+$upstream = Read-UpstreamPins $upstreamPath
 $nodeVersion = $upstream.node.version
-$mcpVersion = $upstream.mcpVersion
-foreach ($hash in $upstream.bundleSha256, $upstream.licenseSha256, $upstream.node.sha256, $upstream.node.licenseSha256) {
-    if ($hash -notmatch '^[0-9a-f]{64}$') { throw 'upstream.json must include each required SHA-256 pin.' }
-}
-$skill = $upstream.skill
-if (-not $skill -or $skill.commit -cne $upstream.repoCommit -or $skill.version -cne $upstream.repoTag.Substring(1) -or
-    -not @($skill.files | Where-Object { $_.path -ceq 'SKILL.md' }).Count) {
-    throw 'upstream.json must pin the Skill files of the bundled GPUtw release. Run update-upstream.ps1.'
-}
-foreach ($file in $skill.files) {
-    if (-not (Test-SkillPath $file.path) -or $file.sha256 -notmatch '^[0-9a-f]{64}$') {
-        throw "Invalid Skill pin $($file.path) in upstream.json."
-    }
-}
 
 Push-Location $repo
 try {
-    $gputwSource = Get-OfficialMcpSourceBase $upstream.gitHead
-    $gputwTarball = Get-OfficialNpmTarball $cache '@gputw/mcp-server' $mcpVersion $upstream.npmIntegrity
-    $server = Export-NpmEntry $gputwTarball 'dist/stdio.mjs' (Join-Path $cache "gputw-$mcpVersion-stdio.mjs")
-    if (-not (Test-AssetHash $server $upstream.bundleSha256)) {
-        throw 'Official GPUtw bundle SHA-256 did not match.'
-    }
-    if ($nodeVersion -cnotmatch '^\d+\.\d+\.\d+$') {
-        throw "Invalid pinned Node.js version $nodeVersion."
-    }
     $node = Get-OfficialAsset $cache "https://nodejs.org/dist/v$nodeVersion/win-x64/node.exe" 'node.exe' $upstream.node.sha256
-    $nodeLicense = Get-OfficialAsset $cache "https://raw.githubusercontent.com/nodejs/node/v$nodeVersion/LICENSE" 'LICENSE' $upstream.node.licenseSha256
-    $gputwLicense = Get-OfficialAsset $cache "$gputwSource/LICENSE" 'GPUtw-LICENSE' $upstream.licenseSha256
-
     $files = [ordered]@{
         'gputw-mcp.exe' = $launcher
         'gputw-mcp-cli.exe' = $cli
-        'README.md' = (Join-Path $repo 'README.md')
-        'LICENSE' = (Join-Path $repo 'LICENSE')
-        'upstream.json' = $upstreamPath
         'runtime/node.exe' = $node
-        'runtime/stdio.mjs' = $server
-        "licenses/Node.js-$nodeVersion-LICENSE" = $nodeLicense
-        "licenses/GPUtw-MCP-$mcpVersion-LICENSE" = $gputwLicense
     }
-    foreach ($relative in 'README.zh-TW.md', 'README.ja.md', 'README.ko.md', 'assets/banner.png') {
-        $files[$relative] = Join-Path $repo $relative
-    }
-    foreach ($notice in $upstream.bundledNotices) {
-        $archive = Get-OfficialNpmTarball $cache $notice.name $notice.version $notice.integrity
-        $identifier = "$($notice.name.TrimStart('@').Replace('/', '-'))-$($notice.version)"
-        foreach ($filename in @(Get-ApprovedNoticePaths $archive $notice)) {
-            $filenameInPackage = "$identifier-$filename"
-            $files["licenses/npm/$filenameInPackage"] =
-                Export-NpmEntry $archive $filename (Join-Path $cache $filenameInPackage)
-        }
-    }
-    foreach ($file in $skill.files) {
-        $files["skill/$($file.path)"] = Get-OfficialSkillFile $cache $skill.commit $file.path $file.sha256
-    }
+    $files += Get-CommonPackageFiles $repo $cache $upstream
     if ($VerifyUpstream) {
-        "Verified GPUtw MCP $mcpVersion ($($upstream.repoTag)), Node.js $nodeVersion, $($upstream.bundledNotices.Count) bundled license inventories, and $($skill.files.Count) Skill files."
+        "Verified GPUtw MCP $($upstream.mcpVersion) ($($upstream.repoTag)), Node.js $nodeVersion, $($upstream.bundledNotices.Count) bundled license inventories, and $($upstream.skill.files.Count) Skill files."
         return
     }
 
@@ -106,27 +60,7 @@ try {
         }
     }
 
-    $metadata = & cargo metadata --locked --offline --filter-platform x86_64-pc-windows-msvc --format-version 1 --manifest-path $manifest
-    if ($LASTEXITCODE -ne 0) { throw 'Could not read Rust dependency licenses.' }
-    foreach ($dependency in ($metadata | ConvertFrom-Json).packages) {
-        if (-not $dependency.source) { continue }
-        $directory = Split-Path -Parent $dependency.manifest_path
-        $licenses = Get-ChildItem -LiteralPath $directory -File | Where-Object { $_.Name -match '^(LICENSE|COPYING|NOTICE)' }
-        if (-not $licenses) { throw "Missing license for crate $($dependency.name)." }
-        foreach ($license in $licenses) {
-            $files["licenses/rust/$($dependency.name)-$($dependency.version)/$($license.Name)"] = $license.FullName
-        }
-    }
-    $rustRoot = & rustc --print sysroot
-    if ($LASTEXITCODE -ne 0) { throw 'Could not locate the Rust standard library notices.' }
-    $rustDocs = Join-Path $rustRoot 'share/doc/rust'
-    $rustNotice = Join-Path $rustDocs 'COPYRIGHT-library.html'
-    if (Test-Path -LiteralPath $rustNotice -PathType Leaf) {
-        $files['licenses/rust-standard-library/COPYRIGHT-library.html'] = $rustNotice
-        foreach ($license in Get-ChildItem -LiteralPath (Join-Path $rustDocs 'licenses') -File) {
-            $files["licenses/rust-standard-library/licenses/$($license.Name)"] = $license.FullName
-        }
-    }
+    $files += Get-RustLicenseFiles $manifest 'x86_64-pc-windows-msvc'
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = Join-Path $dist 'GPUtw-MCP-windows-x64.zip'

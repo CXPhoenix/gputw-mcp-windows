@@ -1,9 +1,10 @@
 //! Updates from the folder `update-test` next to the program, for end-to-end tests. Only
 //! builds with the `update-test` feature contain this, and those are never packaged.
 
-use super::download::{Sink, Source};
+use super::download::Source;
 use super::signature::{self, PublicKey};
 use crate::updates::Version;
+use crate::verified::Sink;
 use std::env;
 use std::fs::{self, File};
 use std::io::{self, Read};

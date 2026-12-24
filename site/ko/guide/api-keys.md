@@ -52,14 +52,16 @@ codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio --key school
 
 `key add`는 입력 내용을 화면에 표시하지 않고 키를 묻습니다. 모든 명령은 [명령줄](../reference/cli)을 참고하세요.
 
+Linux와 macOS에서는 명령줄로만 키를 관리할 수 있습니다. [Linux와 macOS](./linux-macos#add-a-key)를 참고하세요.
+
 ## 연결이 사용하는 키 {#which-key-a-connection-uses}
 
-이름 있는 키는 현재 Windows 계정의 Windows 자격 증명 관리자에 저장됩니다. 각 연결은 다음 중 처음 찾은 키를 사용합니다.
+이름 있는 키는 현재 Windows 계정의 Windows 자격 증명 관리자 또는 [Linux나 macOS의 키 저장소](./linux-macos#where-keys-and-data-are)에 저장됩니다. 각 연결은 다음 중 처음 찾은 키를 사용합니다.
 
 1. `--key`로 지정한 키. 해당 키가 없으면 연결을 시작하지 않습니다.
 2. MCP 클라이언트에서 이 서버에 설정한 `GPUTW_API_KEY`.
 3. 기본 키.
-4. 사용자 환경 변수 `GPUTW_API_KEY`.
+4. 사용자 환경 변수 `GPUTW_API_KEY`(Windows만 해당).
 
 어느 것도 없으면 연결은 공개 카탈로그만 조회할 수 있습니다. 어떤 키가 적용되는지 보려면 다음을 실행합니다.
 
@@ -73,7 +75,7 @@ AI 도구가 자격 증명 관리자를 읽을 수 없는 샌드박스에서 런
 
 ## 만료일과 상태 {#expiry-dates-and-status}
 
-키에는 만료일, 즉 GPUtw가 그 키를 더 이상 받지 않는 날짜를 지정할 수 있습니다. 알림은 키 만료일 14일 전, 3일 전, 당일에 알려 줍니다. 이름 있는 키를 찾을 수 없거나 거부된 경우에도 알림이 표시됩니다.
+키에는 만료일, 즉 GPUtw가 그 키를 더 이상 받지 않는 날짜를 지정할 수 있습니다. 알림은 키 만료일 14일 전, 3일 전, 당일에 알려 줍니다. 이름 있는 키를 찾을 수 없거나 거부된 경우에도 알림이 표시됩니다. Linux와 macOS에서는 알림 대신 [MCP 클라이언트의 로그](./linux-macos#messages)에 이 메시지가 남습니다.
 
 | 상태 | 의미 |
 | --- | --- |
@@ -88,7 +90,7 @@ AI 도구가 자격 증명 관리자를 읽을 수 없는 샌드박스에서 런
 
 ## 사용자 변수 GPUTW_API_KEY {#the-gputw-api-key-user-variable}
 
-사용자 환경 변수 `GPUTW_API_KEY`는 키를 레지스트리에 평문으로 저장하고 실행하는 모든 프로그램에 전달합니다. 이 변수가 설정되어 있으면 관리 창에서 이를 이름 있는 키로 가져온 다음 변수를 삭제하도록 제안합니다. 명령줄에서는 `key import-env`를 사용합니다.
+이 절은 Windows에만 해당합니다. 사용자 환경 변수 `GPUTW_API_KEY`는 키를 레지스트리에 평문으로 저장하고 실행하는 모든 프로그램에 전달합니다. 이 변수가 설정되어 있으면 관리 창에서 이를 이름 있는 키로 가져온 다음 변수를 삭제하도록 제안합니다. 명령줄에서는 `key import-env`를 사용합니다.
 
 ## 키 제거 {#removing-a-key}
 

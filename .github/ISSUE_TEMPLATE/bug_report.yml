@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in the Windows launcher does not work as documented.
+description: Something in the launcher does not work as documented.
 labels: [bug]
 body:
   - type: markdown
@@ -10,15 +10,16 @@ body:
     id: version
     attributes:
       label: Launcher version
-      description: Shown in the notification-area menu, or run `gputw-mcp-cli.exe --version`.
+      description: Shown in the notification-area menu on Windows, or run `gputw-mcp-cli --version`.
       placeholder: v0.4.0
     validations:
       required: true
   - type: input
-    id: windows
+    id: system
     attributes:
-      label: Windows version
-      placeholder: Windows 11 24H2
+      label: Operating system
+      description: On Linux, also the distribution. On Linux and macOS, also the processor (`uname -m`).
+      placeholder: Windows 11 24H2, Ubuntu 24.04 x86_64, macOS 15 arm64, ...
     validations:
       required: true
   - type: input

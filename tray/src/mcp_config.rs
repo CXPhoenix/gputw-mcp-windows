@@ -43,7 +43,7 @@ impl Client {
         Self::ALL.into_iter().find(|client| client.as_str() == text)
     }
 
-    /// The text to copy: a PowerShell command, or the JSON configuration.
+    /// The text to copy: a command for PowerShell or a POSIX shell, or the JSON configuration.
     pub fn registration(self, launcher: &Path, key: Option<&KeyName>) -> String {
         let add = match self {
             Client::Codex => "codex mcp add",
@@ -55,7 +55,7 @@ impl Client {
                     .unwrap_or_default()
             }
         };
-        powershell_command(add, launcher, key)
+        shell_command(add, launcher, key)
     }
 }
 
@@ -64,7 +64,8 @@ impl Client {
 /// so each of those is doubled like `'`.
 /// The separator is quoted too: when the client resolves to an npm `.ps1` shim, PowerShell
 /// would consume a bare `--` as its own end-of-parameters marker.
-fn powershell_command(add: &str, launcher: &Path, key: Option<&KeyName>) -> String {
+#[cfg(windows)]
+fn shell_command(add: &str, launcher: &Path, key: Option<&KeyName>) -> String {
     let path: String = launcher
         .display()
         .to_string()
@@ -80,6 +81,16 @@ fn powershell_command(add: &str, launcher: &Path, key: Option<&KeyName>) -> Stri
     )
 }
 
+/// Nothing is special inside single quotes, except the quote that ends them.
+#[cfg(unix)]
+fn shell_command(add: &str, launcher: &Path, key: Option<&KeyName>) -> String {
+    let path = launcher.display().to_string().replace('\'', r"'\''");
+    format!(
+        "{add} {SERVER_NAME} -- '{path}' {}",
+        launcher_args(key).join(" ")
+    )
+}
+
 pub fn json_config(launcher: &Path, key: Option<&KeyName>) -> Value {
     json!({
         "mcpServers": {
@@ -91,13 +102,20 @@ pub fn json_config(launcher: &Path, key: Option<&KeyName>) -> Value {
     })
 }
 
-/// Both paths should come from `normalize` so 8.3 names and `\\?\` prefixes compare equal.
+/// Both paths should come from `normalize`, so that 8.3 names, `\\?\` prefixes and links
+/// compare equal.
+#[cfg(windows)]
 pub fn is_temporary(path: &Path, temp_dirs: &[PathBuf]) -> bool {
     let path = path.to_string_lossy().to_lowercase();
     temp_dirs.iter().any(|dir| {
         let dir = dir.to_string_lossy().trim_end_matches('\\').to_lowercase();
         !dir.is_empty() && path.starts_with(&format!("{dir}\\"))
     })
+}
+
+#[cfg(unix)]
+pub fn is_temporary(path: &Path, temp_dirs: &[PathBuf]) -> bool {
+    temp_dirs.iter().any(|dir| path.starts_with(dir))
 }
 
 pub fn normalize(path: &Path) -> PathBuf {
@@ -114,6 +132,8 @@ pub fn temp_dirs() -> Vec<PathBuf> {
         .map(PathBuf::from)
         .collect();
     dirs.push(env::temp_dir());
+    #[cfg(unix)]
+    dirs.extend(["/tmp", "/var/tmp"].map(PathBuf::from));
     dirs.into_iter().map(|dir| normalize(&dir)).collect()
 }
 
@@ -130,6 +150,7 @@ mod tests {
         KeyName::parse("school").unwrap()
     }
 
+    #[cfg(windows)]
     #[test]
     fn codex_commands_name_the_key_but_never_contain_it() {
         let launcher = Path::new(r"C:\Tools\GPUtw-MCP\gputw-mcp.exe");
@@ -156,6 +177,7 @@ mod tests {
         );
     }
 
+    #[cfg(windows)]
     #[test]
     fn every_client_has_its_own_registration() {
         let launcher = Path::new(r"C:\Tools\GPUtw-MCP\gputw-mcp.exe");
@@ -189,6 +211,7 @@ mod tests {
         );
     }
 
+    #[cfg(windows)]
     #[test]
     fn temporary_folders_are_detected_case_insensitively() {
         let temp = [PathBuf::from(r"C:\Users\me\AppData\Local\Temp\")];
@@ -206,5 +229,36 @@ mod tests {
             Path::new(r"C:\Users\me\AppData\Local\Temporary\x.exe"),
             &temp
         ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn commands_survive_a_posix_shell() {
+        let launcher = Path::new("/opt/O'Neil $HOME/gputw-mcp");
+        assert_eq!(
+            Client::Claude.registration(launcher, Some(&school())),
+            r"claude mcp add --scope user gputw -- '/opt/O'\''Neil $HOME/gputw-mcp' --stdio --key school"
+        );
+        let output = std::process::Command::new("sh")
+            .arg("-c")
+            .arg(format!(
+                r#"codex() {{ printf '%s\n' "$@"; }}; {}"#,
+                Client::Codex.registration(launcher, None)
+            ))
+            .output()
+            .unwrap();
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            "mcp\nadd\ngputw\n--\n/opt/O'Neil $HOME/gputw-mcp\n--stdio\n"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn temporary_folders_are_detected() {
+        let temp = [PathBuf::from("/tmp")];
+        assert!(is_temporary(Path::new("/tmp/GPUtw-MCP/gputw-mcp"), &temp));
+        assert!(!is_temporary(Path::new("/tmpfiles/gputw-mcp"), &temp));
+        assert!(!is_temporary(Path::new("/home/me/gputw-mcp"), &temp));
     }
 }

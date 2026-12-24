@@ -1,11 +1,11 @@
 # GPUtw MCP for Windows
 
-The Windows launcher that runs the official GPUtw MCP server for MCP clients, holds the user's GPUtw API keys, installs the GPUtw Skill into projects, and tells the user about the launcher and the GPUtw platform through the notification area.
+The launcher that runs the official GPUtw MCP server for MCP clients, holds the user's GPUtw API keys and installs the GPUtw Skill into projects. On Windows, it also tells the user about the launcher and the GPUtw platform through the notification area. On Linux and macOS, it has only a command line.
 
 ## Connection
 
 **連線狀態** (Connection status):
-Whether the local MCP server behind one MCP client is starting or ready; shown as the yellow or green tray icon.
+Whether the local MCP server behind one MCP client is starting or ready; shown on Windows as the yellow or green tray icon.
 _Avoid_: Server 狀態, 伺服器狀態
 
 ## Updates

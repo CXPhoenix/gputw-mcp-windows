@@ -1,6 +1,6 @@
 # 建置與測試
 
-建置環境需要 Windows x64、Rust MSVC 工具鏈、Windows SDK、PowerShell 7 及 Windows 的 `tar.exe`。第一次建置需要能下載固定版本的上游套件。
+建置 Windows 套件需要 Windows x64、Rust MSVC 工具鏈、Windows SDK、PowerShell 7 及 Windows 的 `tar.exe`。第一次建置需要能下載固定版本的上游套件。
 
 ```powershell
 .\package-windows.ps1
@@ -9,6 +9,17 @@ python -m unittest discover -s tests -v
 ```
 
 建置會產生 `dist/GPUtw-MCP`（含 `gputw-mcp.exe` 與 `gputw-mcp-cli.exe`）和 `dist/GPUtw-MCP-windows-x64.zip`。
+
+## Linux 與 macOS {#linux-and-macos}
+
+這些套件要在 Linux 或 macOS 上建置，需要 PowerShell 7.4 以上、Rust 與 `tar`。Linux 還需要 `musl-gcc`（Debian 與 Ubuntu 的 `musl-tools` 套件），macOS 還需要 Xcode command line tools。請先新增一次 Rust target，例如 `x86_64-unknown-linux-musl`：
+
+```sh
+rustup target add x86_64-unknown-linux-musl
+pwsh ./package-unix.ps1
+```
+
+除非加上 `-Platform`，否則指令碼會為目前電腦的平台建置，並產生 `dist/GPUtw-MCP-<platform>.tar.gz`。其他 target 是 `aarch64-unknown-linux-musl`、`x86_64-apple-darwin` 與 `aarch64-apple-darwin`。
 
 ## 安裝程式 {#installer}
 
@@ -40,8 +51,8 @@ npm run build
 
 ## 貢獻 {#contributing}
 
-回報問題時，請附上啟動器版本、套件內的 `upstream.json`、Windows 版本、MCP 用戶端與重現步驟。分享任何日誌前，請移除 API 金鑰和帳號專用資料。若修改 stdio 或通知區域圖示，提交前請執行桌面整合測試。
+回報問題時，請附上啟動器版本、套件內的 `upstream.json`、作業系統與版本、MCP 用戶端與重現步驟。分享任何日誌前，請移除 API 金鑰和帳號專用資料。若修改 stdio 或通知區域圖示，提交前請執行桌面整合測試。
 
 ## 授權與出處聲明 {#license-and-attribution}
 
-發行套件的 `licenses/` 收錄 GPUtw MCP、Node.js 和內含相依套件的授權與聲明。本專案獨立維護的 Windows 啟動器採用 [MIT 授權](https://github.com/CXPhoenix/gputw-mcp-windows/blob/main/LICENSE)。
+發行套件的 `licenses/` 收錄 GPUtw MCP、Node.js 和內含相依套件的授權與聲明。本專案獨立維護的啟動器採用 [MIT 授權](https://github.com/CXPhoenix/gputw-mcp-windows/blob/main/LICENSE)。

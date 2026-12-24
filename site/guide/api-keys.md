@@ -48,14 +48,16 @@ For another AI tool, `key command school --client claude` or `--client agy` prin
 
 `key add` asks for the key without echoing it. See [Command line](../reference/cli) for every command.
 
+On Linux and macOS the command line is the only way to manage keys: see [Linux and macOS](./linux-macos#add-a-key).
+
 ## Which key a connection uses {#which-key-a-connection-uses}
 
-Named keys are stored in Windows Credential Manager for your Windows account. Each connection uses the first of these that exists:
+Named keys are stored in Windows Credential Manager for your Windows account, or in the [key store of Linux or macOS](./linux-macos#where-keys-and-data-are). Each connection uses the first of these that exists:
 
 1. The key named by `--key`. The connection refuses to start if that key is missing.
 2. `GPUTW_API_KEY` set for this server in the MCP client.
 3. The default key.
-4. The `GPUTW_API_KEY` user environment variable.
+4. The `GPUTW_API_KEY` user environment variable (Windows only).
 
 With none of them, the connection can only query the public catalog. Run this to see which one applies:
 
@@ -69,7 +71,7 @@ If an AI tool starts the launcher in a sandbox that cannot read Credential Manag
 
 ## Expiry dates and status {#expiry-dates-and-status}
 
-A key may have an expiry date, the date after which GPUtw stops accepting it. Notifications remind you 14 days before, 3 days before, and on a key's expiry date. Notifications also report a named key that is missing or rejected.
+A key may have an expiry date, the date after which GPUtw stops accepting it. Notifications remind you 14 days before, 3 days before, and on a key's expiry date. Notifications also report a named key that is missing or rejected. On Linux and macOS, [the log of the MCP client](./linux-macos#messages) has these messages instead.
 
 | Status | Meaning |
 | --- | --- |
@@ -84,7 +86,7 @@ A key may have an expiry date, the date after which GPUtw stops accepting it. No
 
 ## The GPUTW_API_KEY user variable {#the-gputw-api-key-user-variable}
 
-The `GPUTW_API_KEY` user environment variable stores the key as plain text in the registry and passes it to every program you start. When it is set, the manager window offers to import it as a named key, and then to delete the variable. From the command line, use `key import-env`.
+This section is about Windows only. The `GPUTW_API_KEY` user environment variable stores the key as plain text in the registry and passes it to every program you start. When it is set, the manager window offers to import it as a named key, and then to delete the variable. From the command line, use `key import-env`.
 
 ## Removing a key {#removing-a-key}
 

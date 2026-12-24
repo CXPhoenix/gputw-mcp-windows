@@ -1,0 +1,79 @@
+name: Linux and macOS packages
+
+# Builds the packages on the systems they are for and keeps them as artifacts of the run.
+# The maintainer adds them to the release by hand (docs/releasing.md).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: 1.91.0
+
+jobs:
+  package:
+    name: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+          - platform: macos-x64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - platform: macos-arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target ${{ matrix.target }}
+      - name: Install musl-gcc and a key store
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends dbus gnome-keyring libsecret-tools musl-tools
+      - name: Build the package
+        shell: pwsh
+        run: ./package-unix.ps1 -Platform ${{ matrix.platform }}
+      # The tests run what users extract, not the folder it was made from.
+      - name: Extract the package
+        run: |
+          mkdir "$RUNNER_TEMP/package"
+          tar -xzf dist/GPUtw-MCP-${{ matrix.platform }}.tar.gz -C "$RUNNER_TEMP/package"
+          echo "GPUTW_MCP_TEST_EXE=$RUNNER_TEMP/package/GPUtw-MCP/gputw-mcp" >> "$GITHUB_ENV"
+      - name: Test the package on Linux
+        if: runner.os == 'Linux'
+        run: bash .github/scripts/with-key-store.sh python3 -m unittest discover -s tests -p test_unix.py -v
+      - name: Create a temporary keychain
+        if: runner.os == 'macOS'
+        run: |
+          keychain="$RUNNER_TEMP/test.keychain-db"
+          security create-keychain -p '' "$keychain"
+          security set-keychain-settings "$keychain"
+          security unlock-keychain -p '' "$keychain"
+          security list-keychains -d user -s "$keychain"
+          security default-keychain -d user -s "$keychain"
+      - name: Test the package on macOS
+        if: runner.os == 'macOS'
+        run: python3 -m unittest discover -s tests -p test_unix.py -v
+      - name: Upload the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: GPUtw-MCP-${{ matrix.platform }}
+          path: dist/GPUtw-MCP-${{ matrix.platform }}.tar.gz
+          if-no-files-found: error
+          compression-level: 0

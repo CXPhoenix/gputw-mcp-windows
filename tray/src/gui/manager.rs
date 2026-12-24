@@ -1,6 +1,6 @@
 //! "GPUtw MCP 管理": one window per test group, with the Keys tab.
 
-use crate::clock::{filetime_to_unix, format_local, Clock, SystemClock};
+use crate::clock::{format_local, Clock, SystemClock};
 use crate::connections::{self, Connection};
 use crate::gui::connect_dialog;
 use crate::gui::dialogs;
@@ -873,7 +873,7 @@ impl Manager {
                         .map(ToString::to_string)
                         .unwrap_or_default(),
                     connection.source.label(text).to_owned(),
-                    format_local(filetime_to_unix(connection.created), offset),
+                    format_local(connection.started_at(), offset),
                 ]
             })
             .collect();

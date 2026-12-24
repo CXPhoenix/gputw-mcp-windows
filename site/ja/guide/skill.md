@@ -37,6 +37,8 @@ GPUtw MCP Manager の **Skill** タブを開き、**Install in folder…**（フ
 
 `--agent claude,codex,gemini` で対象の AI ツールを選べます。既定では 3 つすべてです。
 
+Linux と macOS では、同じコマンドを[ターミナルで `gputw-mcp-cli`](./linux-macos#install-the-skill) を使って実行します。
+
 ## Skill の導入先 {#where-the-skill-goes}
 
 | AI ツール | プロジェクト内の場所 |

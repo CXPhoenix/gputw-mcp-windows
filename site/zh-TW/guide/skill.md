@@ -33,6 +33,8 @@
 
 用 `--agent claude,codex,gemini` 選擇 AI 工具，預設三者全選。
 
+在 Linux 與 macOS 上，請[在終端機以 `gputw-mcp-cli`](./linux-macos#install-the-skill) 執行相同的指令。
+
 ## Skill 安裝的位置 {#where-the-skill-goes}
 
 | AI 工具 | 專案中的位置 |
