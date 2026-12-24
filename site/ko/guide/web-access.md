@@ -62,6 +62,10 @@ Cloudflare가 AI 서비스의 접속을 허용해야 합니다. 차단된다면 
 | `quic` | QUIC만 사용(UDP 7844). |
 | `http2` | HTTP/2만 사용(TCP 7844). UDP를 차단하는 네트워크에서 시도해 보세요. |
 
+### 로컬 포트 {#local-port}
+
+포트 47820이 사용 중이면 임시 URL은 비어 있는 다른 포트를 자동으로 씁니다. 다른 선택에서는 포트가 URL이나 Cloudflare의 Service에 들어 있으므로 자동으로 바꾸지 않고, Manager가 비어 있는 포트를 제안합니다.
+
 ## AI 도구에 URL 추가 {#add-the-url}
 
 메뉴와 요금제 제한은 바뀔 수 있으므로 실제 화면이 다를 수 있습니다.
@@ -93,6 +97,6 @@ Manager 창을 닫아도 웹 액세스는 계속 실행됩니다. **Stop**, [알
 | URL이 아직 여기로 연결되지 않음 | 고정 URL이라면 Cloudflare의 Service가 Manager에 표시된 것과 같은지 확인합니다. |
 | Cloudflare Tunnel에 연결할 수 없음 | protocol을 `http2`로 바꾸거나 다른 네트워크를 사용해 봅니다. |
 | Cloudflare가 토큰을 거부함 | 토큰을 다시 복사합니다. Cloudflare에서 토큰을 교체하면 이전 토큰은 쓸 수 없습니다. |
-| 다른 프로그램이 로컬 포트를 사용 중 | 다른 포트를 선택하고 Cloudflare의 Service도 바꿉니다. |
+| 다른 프로그램이 로컬 포트를 사용 중 | 메시지가 제안하는 포트를 선택합니다. 고정 URL이라면 Cloudflare의 Service도 바꿉니다. |
 
 **Open log**에서 웹 액세스와 cloudflared의 메시지를 볼 수 있으며, URL의 비밀 문자열은 제거되어 있습니다. [명령줄](../reference/cli#web-access)에서도 같은 기능을 쓸 수 있습니다.

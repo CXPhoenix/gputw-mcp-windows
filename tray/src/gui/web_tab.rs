@@ -123,7 +123,7 @@ pub(crate) struct WebTab {
     /// What this window started and has not seen running yet, or not ended yet.
     running: Option<Running>,
     /// Why the last start ended.
-    problem: Option<Ended>,
+    problem: Option<String>,
     /// The settings as last read or saved. What the page shows can be newer.
     saved: Option<Settings>,
 }
@@ -412,8 +412,8 @@ impl WebTab {
     }
 
     fn show_status(&self, ui: &Controls) {
-        let text = match (&self.status, self.problem, &self.running) {
-            (None, Some(problem), _) => problem.message().to_owned(),
+        let text = match (&self.status, &self.problem, &self.running) {
+            (None, Some(problem), _) => problem.clone(),
             (None, None, Some(_)) => t().web_status_starting.to_owned(),
             (status, _, _) => status_text(status.as_ref()),
         };
@@ -448,7 +448,8 @@ impl WebTab {
         let ended = self.running.as_ref().and_then(Running::ended);
         if let Some(ended) = ended {
             self.running = None;
-            self.problem = (ended != Ended::Stopped).then_some(ended);
+            let settings = self.saved.clone().unwrap_or_default();
+            self.problem = (ended != Ended::Stopped).then(|| ended.explain(&settings));
         }
         if status == self.status && ended.is_none() {
             return false;

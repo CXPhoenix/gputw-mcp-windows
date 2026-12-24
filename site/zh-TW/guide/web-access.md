@@ -60,6 +60,10 @@ Cloudflare 必須放行 AI 服務。如果連線被擋下，請檢查該網域�
 | `quic` | 只用 QUIC，經由 UDP 7844。 |
 | `http2` | 只用 HTTP/2，經由 TCP 7844。網路封鎖 UDP 時可以試試。 |
 
+### 本機 port {#local-port}
+
+如果 port 47820 被占用，臨時網址會自動改用其他可用的 port。其他選項不會自動更換，因為 port 就寫在網址或 Cloudflare 的 Service 裡；管理視窗會建議一個可用的 port。
+
 ## 把網址加入 AI 工具 {#add-the-url}
 
 各家的選單與方案限制時常變動，畫面可能與這裡不同。
@@ -91,6 +95,6 @@ Cloudflare 必須放行 AI 服務。如果連線被擋下，請檢查該網域�
 | 網址還沒有通到這裡 | 使用固定網址時，請核對 Cloudflare 上的 Service 是否與管理視窗顯示的相同。 |
 | 無法連上 Cloudflare Tunnel | 把 protocol 改成 `http2`，或換一個網路。 |
 | Cloudflare 不接受 Tunnel token | 重新複製 token。在 Cloudflare 更換 token 之後，舊的就不能用了。 |
-| 本機 port 已被其他程式使用 | 改用另一個 port，Cloudflare 上的 Service 也要一起改。 |
+| 本機 port 已被其他程式使用 | 改用訊息建議的 port。使用固定網址時，Cloudflare 上的 Service 也要一起改。 |
 
 **開啟記錄檔**會顯示瀏覽器存取與 cloudflared 的訊息，網址裡的密碼已經移除。[命令列](../reference/cli#web-access)也提供相同的功能。

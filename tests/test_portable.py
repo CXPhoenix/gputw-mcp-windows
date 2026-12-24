@@ -5,6 +5,7 @@ from ctypes import wintypes as W
 from contextlib import ExitStack
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 from queue import Empty, Queue
@@ -621,7 +622,13 @@ class WebAccessTests(unittest.TestCase):
         with socket.socket() as other:
             other.bind(("127.0.0.1", self.port))
             other.listen()
-            self.assertEqual(self.web("start", code=1)["error"]["code"], "port-in-use")
+            error = self.web("start", code=1)["error"]
+            self.assertEqual(error["code"], "port-in-use")
+            suggested = {int(n) for n in re.findall(r"\d{4,5}", error["message"])} - {self.port}
+            self.assertEqual(len(suggested), 1, error)
+            with socket.socket() as free:
+                free.bind(("127.0.0.1", suggested.pop()))
+            self.assertEqual(self.web("status")["settings"]["port"], self.port)
         self.web("set", "--mode", "temporary")
         self.assertEqual(self.web("start", code=1)["error"]["code"], "cloudflared-missing")
         self.assertEqual(self.web("status")["state"], "off")

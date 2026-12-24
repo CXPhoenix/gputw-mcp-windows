@@ -12,6 +12,8 @@ AI assistants in a browser (claude.ai, ChatGPT and others) connect from their ve
 
 **A connected tunnel is not yet a working URL.** The name of a free tunnel appears in DNS seconds after the tunnel is connected, and whoever asks earlier remembers for a minute that it does not exist. The launcher waits, asks Cloudflare's public DNS first, and then requests a random path of its own through the public address. That also finds a fixed hostname that points at the wrong port.
 
+**Only a temporary URL changes its local port by itself.** cloudflared is told the port at every start, so when 47820 is taken the next nine are tried, then any free one. With a fixed URL the port is part of the service in Cloudflare, and without a tunnel it is part of the URL. Moving it there would break the setup silently, so the start fails and the message suggests a free port.
+
 ## Considered Options
 
 - **OAuth from the start**: the proper answer for public MCP servers, but an authorization server, a consent page on this computer and client registration are much more work, and connector failures around it are common. Planned as a follow-up.

@@ -60,6 +60,10 @@ Cloudflare must let the AI service through. If it is blocked, check **Security >
 | `quic` | Only QUIC, over UDP port 7844. |
 | `http2` | Only HTTP/2, over TCP port 7844. Try it on networks that block UDP. |
 
+### Local port {#local-port}
+
+If port 47820 is in use, a temporary URL uses another free port by itself. The other choices keep the port, because it is part of the URL or of the service in Cloudflare; the manager then suggests a free one.
+
 ## Add the URL to an AI tool {#add-the-url}
 
 Menus and plan limits change, so your screen may differ.
@@ -91,6 +95,6 @@ If someone else may have the URL, click **Renew URL secret…**. Every earlier U
 | The URL does not lead here yet | For a fixed URL, compare the service in Cloudflare with the one shown in the manager. |
 | Could not connect to Cloudflare Tunnel | Try the protocol `http2`, or another network. |
 | Cloudflare refused the tunnel token | Copy the token again. It changes when it is rotated in Cloudflare. |
-| Another program uses the local port | Choose another port, and change the service in Cloudflare too. |
+| Another program uses the local port | Choose the free port that the message suggests. With a fixed URL, change the service in Cloudflare too. |
 
 **Open log** shows the messages of web access and cloudflared, with the secret of the URL removed. The [command line](../reference/cli#web-access) offers the same functions.

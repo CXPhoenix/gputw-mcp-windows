@@ -9,11 +9,15 @@ pub mod bridge;
 pub mod cloudflared;
 pub mod control;
 pub mod host;
+pub mod port;
 pub mod secrets;
 pub mod server;
 pub mod settings;
 pub mod state;
 pub mod tunnel;
+
+use crate::text::fill;
+use settings::{Mode, Settings};
 
 /// What the connection list shows instead of the program that started web access.
 pub const CLIENT_NAME: &str = "web-access";
@@ -85,6 +89,27 @@ impl Ended {
         }
     }
 
+    /// The message, with what to change in these settings where that is known.
+    pub fn explain(self, settings: &Settings) -> String {
+        let text = crate::text::t();
+        let free = (self == Ended::PortInUse)
+            .then(|| port::suggest(settings.port))
+            .flatten();
+        let Some(free) = free else {
+            return self.message().to_owned();
+        };
+        let template = if settings.mode == Mode::Fixed {
+            text.web_port_suggestion_fixed
+        } else {
+            text.web_port_suggestion
+        };
+        let values = [
+            ("port", &*settings.port.to_string()),
+            ("free", &free.to_string()),
+        ];
+        fill(template, &values)
+    }
+
     pub fn message(self) -> &'static str {
         let text = crate::text::t();
         match self {
@@ -101,5 +126,38 @@ impl Ended {
             Ended::TemporaryEnded => text.web_ended_temporary,
             Ended::Server => text.web_ended_server,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    #[test]
+    fn a_port_in_use_comes_with_a_free_one_and_where_to_change_it() {
+        let other = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let mut settings = Settings {
+            mode: Mode::Fixed,
+            port: other.local_addr().unwrap().port(),
+            ..Settings::default()
+        };
+        // Tests that run at the same time can take every port nearby.
+        if port::suggest(settings.port).is_none() {
+            return;
+        }
+        let taken = settings.port.to_string();
+        let fixed = Ended::PortInUse.explain(&settings);
+        assert!(
+            fixed.contains(&taken) && fixed.contains("http://127.0.0.1:"),
+            "{fixed}"
+        );
+        settings.mode = Mode::Local;
+        let local = Ended::PortInUse.explain(&settings);
+        assert!(
+            local.contains(&taken) && !local.contains("Cloudflare"),
+            "{local}"
+        );
+        assert_eq!(Ended::Key.explain(&settings), Ended::Key.message());
     }
 }

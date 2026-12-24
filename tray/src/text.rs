@@ -289,6 +289,8 @@ Start now?";
     web_ended_failed: "瀏覽器存取無法繼續，原因請看記錄檔。", "Web access could not continue. See the log for the reason.";
     web_ended_already_running: "瀏覽器存取已經在執行。", "Web access is already running.";
     web_ended_port_in_use: "本機 port 已被其他程式使用，請改用另一個 port。使用固定網址時，Cloudflare 上的 Service 也要一起改。", "Another program uses the local port. Choose another one. With a fixed URL, change the service in Cloudflare too.";
+    web_port_suggestion: "port {port} 已被其他程式使用。目前可用的是 {free}，請改用它再啟動，並更新使用這個網址的程式。", "Another program uses port {port}. Port {free} is free: choose it and start again, then update the programs that use this URL.";
+    web_port_suggestion_fixed: "port {port} 已被其他程式使用。目前可用的是 {free}，請改用它，並把 Cloudflare 上的 Service 改成 http://127.0.0.1:{free} 再啟動。", "Another program uses port {port}. Port {free} is free: choose it, change the service in Cloudflare to http://127.0.0.1:{free}, then start again.";
     web_ended_key: "找不到或無法讀取要使用的金鑰。請到「金鑰」分頁新增金鑰並設為預設，或在這裡選一支。環境變數 GPUTW_API_KEY 不能用於瀏覽器存取，請先匯入。", "The key to use is missing or cannot be read. Add one on the Keys tab and make it the default, or choose one here. The GPUTW_API_KEY variable cannot be used for web access; import it first.";
     web_ended_no_cloudflared: "找不到 cloudflared，或檔案已被修改。請重新下載。", "cloudflared is missing or was changed. Download it again.";
     web_ended_no_token: "尚未設定 Tunnel token。", "No tunnel token is set.";

@@ -4,7 +4,7 @@ use super::bridge::{probe_path, Bridge, Mcp};
 use super::settings::{Mode, Settings};
 use super::state::{Phase, Publisher, Status};
 use super::tunnel::{self, Sign};
-use super::{cloudflared, control, secrets, server, Ended, CLIENT_NAME};
+use super::{cloudflared, control, port, secrets, server, Ended, CLIENT_NAME};
 use crate::clock::{format_local, Clock, SystemClock};
 use crate::connections;
 use crate::data::DataDir;
@@ -22,7 +22,6 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::ptr::null;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -226,7 +225,7 @@ fn prepare(suffix: &str, log: &Arc<Log>) -> Result<Ended, Ended> {
     }
 
     let dir = DataDir::user().map_err(other("data folder"))?;
-    let settings = Settings::load(&dir).map_err(other("settings"))?;
+    let mut settings = Settings::load(&dir).map_err(other("settings"))?;
     log.note(&format!("starting: {}", settings.to_json()));
     let vault = CredentialVault::web().map_err(other("vault"))?;
     let secret = secrets::url_secret(&vault).map_err(other("URL secret"))?;
@@ -237,8 +236,14 @@ fn prepare(suffix: &str, log: &Arc<Log>) -> Result<Ended, Ended> {
         .then(|| find_tools(&settings, &vault, log))
         .transpose()?;
 
-    let listener = TcpListener::bind(("127.0.0.1", settings.port))
+    let listener = port::listen(settings.mode, settings.port)
         .map_err(|error| failed(log, "port", &error, Ended::PortInUse))?;
+    let port = listener.local_addr().map_err(other("port"))?.port();
+    if port != settings.port {
+        log.note(&format!("port {} is in use; using {port}", settings.port));
+        // For this run only. The saved choice stays.
+        settings.port = port;
+    }
     let mut resolution = session::resolve_key(settings.key.as_ref())
         .map_err(|error| failed(log, "key", &error, Ended::Key))?;
     // Only a key the user has named may stand behind a URL. The old user variable would

@@ -62,6 +62,10 @@ Cloudflare 側で AI サービスからの接続を許可しておく必要が�
 | `quic` | QUIC のみ（UDP 7844）。 |
 | `http2` | HTTP/2 のみ（TCP 7844）。UDP を遮断するネットワークで試してください。 |
 
+### ローカルポート {#local-port}
+
+ポート 47820 が使用中の場合、一時的な URL は空いている別のポートを自動で使います。ほかの選択肢では、ポートが URL や Cloudflare の Service に含まれるため自動では変えず、Manager が空いているポートを提案します。
+
 ## AI ツールに URL を追加する {#add-the-url}
 
 メニューやプランの制限は変わることがあるため、実際の画面と異なる場合があります。
@@ -93,6 +97,6 @@ URL を他人に知られた可能性がある場合は、**Renew URL secret…*
 | URL がまだここにつながらない | 固定 URL の場合、Cloudflare の Service が Manager に表示されたものと同じか確認します。 |
 | Cloudflare Tunnel に接続できない | protocol を `http2` にするか、別のネットワークを試します。 |
 | Cloudflare がトークンを拒否した | トークンをコピーし直します。Cloudflare でトークンを更新すると、古いものは使えません。 |
-| ローカルポートが使用中 | 別のポートを選び、Cloudflare の Service も変更します。 |
+| ローカルポートが使用中 | メッセージで提案されたポートを選びます。固定 URL の場合は Cloudflare の Service も変更します。 |
 
 **Open log** で、Web アクセスと cloudflared のメッセージを確認できます。URL の秘密の文字列は取り除かれています。[コマンドライン](../reference/cli#web-access)でも同じ操作ができます。

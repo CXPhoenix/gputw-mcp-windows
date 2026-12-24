@@ -61,6 +61,8 @@ fn describe(status: Option<&Status>, cx: &Context) -> Result<(Value, String), Fa
     let json = json!({
         "state": state,
         "mode": status.map(|status| status.mode.as_str()),
+        // A temporary URL can use another port than the settings.
+        "port": status.map(|status| status.port),
         "url": masked,
         "urlIsTemporary": status.is_some_and(|status| status.mode == Mode::Temporary),
         "settings": settings.to_json(),
@@ -106,7 +108,7 @@ fn start(cx: &Context) -> Result<Report, Failure> {
     let mut checking = None;
     loop {
         if let Some(reason) = running.ended() {
-            return Err(ended(reason));
+            return Err(Failure::error(reason.as_str(), reason.explain(&settings)));
         }
         // An AI tool that is given the URL before it works can remember the failure. A fixed
         // URL may never work until something is changed in Cloudflare, so do not wait forever.
