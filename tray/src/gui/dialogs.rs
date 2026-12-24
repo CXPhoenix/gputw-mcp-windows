@@ -5,6 +5,7 @@ use crate::gui::{init, wrapped_lines};
 use crate::keys::name::KeyName;
 use crate::keys::secret::Secret;
 use crate::text::{fill, t};
+use crate::web::secrets::parse_tunnel_token;
 use std::ptr::null_mut;
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::Controls::EM_SETSEL;
@@ -339,6 +340,59 @@ pub fn prompt_secret(owner: HWND, name: &KeyName) -> Option<Secret> {
     let mut form = SecretPrompt { name, secret: None };
     run_modal(owner, &mut form);
     form.secret
+}
+
+struct TokenPrompt {
+    token: Option<Secret>,
+}
+
+impl Form for TokenPrompt {
+    fn title(&self) -> String {
+        t().web_token_title.to_owned()
+    }
+
+    fn size(&self) -> (i32, i32) {
+        (WIDTH, 188)
+    }
+
+    fn create(&mut self, ui: &Controls) {
+        let text = t();
+        ui.label(MESSAGE, text.web_token_prompt, (16, 16, WIDTH - 32, 36));
+        ui.edit(EDIT, "", (16, 56, WIDTH - 32, 24), ES_PASSWORD as u32);
+        ui.label(SUMMARY, "", (16, 88, WIDTH - 32, 36));
+        ok_cancel(ui, 142, WIDTH, text.button_ok);
+        ui.focus(EDIT);
+    }
+
+    fn accept(&mut self, ui: &Controls) -> bool {
+        self.token = ui
+            .secret(EDIT)
+            .and_then(|pasted| parse_tunnel_token(&pasted));
+        if self.token.is_none() {
+            ui.set_text(SUMMARY, t().web_token_invalid);
+            ui.focus(EDIT);
+            return false;
+        }
+        ui.clear(EDIT);
+        true
+    }
+
+    fn cancel(&mut self, ui: &Controls) {
+        ui.clear(EDIT);
+    }
+
+    fn timeout(&self) -> Option<u32> {
+        Some(SECRET_PROMPT_TIMEOUT_MS)
+    }
+}
+
+/// A masked prompt for the token of a Cloudflare tunnel, for the manager and for a CLI
+/// without a console.
+pub fn prompt_tunnel_token(owner: HWND) -> Option<Secret> {
+    init();
+    let mut form = TokenPrompt { token: None };
+    run_modal(owner, &mut form);
+    form.token
 }
 
 #[cfg(test)]

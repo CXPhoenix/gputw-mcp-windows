@@ -1,6 +1,6 @@
 # Security policy
 
-GPUtw MCP for Windows is an unofficial launcher, not made, endorsed or supported by GPUtw. This policy covers the launcher, the key manager, the Skill installer and the packaging scripts in this repository. Vulnerabilities in the GPUtw platform or in the official GPUtw MCP server should be reported to GPUtw.
+GPUtw MCP for Windows is an unofficial launcher, not made, endorsed or supported by GPUtw. This policy covers the launcher, the key manager, web access, the Skill installer and the packaging scripts in this repository. Vulnerabilities in the GPUtw platform or in the official GPUtw MCP server should be reported to GPUtw.
 
 ## Supported versions
 

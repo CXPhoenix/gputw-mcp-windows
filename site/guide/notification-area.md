@@ -25,6 +25,7 @@ Right-click the icon to open its menu.
 | Amber indicator | The MCP server is starting. |
 | Green indicator | The official server has responded to MCP initialization. |
 | **Key: …** | Names the key this connection uses, and flags it when GPUtw rejects it or its expiry date is near. |
+| **Web access: on…** | Only while [web access](./web-access) runs. Opens its page in GPUtw MCP Manager. |
 | **Manage…** | Opens GPUtw MCP Manager. |
 | **Platform status: …** | Shows whether the GPUtw platform is operational, degraded, or disrupted. Opens the status page. |
 | **Platform announcements (N)** | Lists active GPUtw platform announcements. Each one opens the status page. |

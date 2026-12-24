@@ -4,6 +4,7 @@
 - ランチャーは公式 MCP を起動する前に `NODE_OPTIONS`、`NODE_PATH`、`NODE_COMPILE_CACHE`、`NODE_TLS_REJECT_UNAUTHORIZED` を取り除きます。独自の証明機関を使うネットワークでは `NODE_EXTRA_CA_CERTS` を使ってください。
 - `gputw-mcp.exe` と `gputw-mcp-cli.exe` は、実行時に読み込む DLL を System32 からのみ探します。API キーを含むコマンドライン引数は受け付けず、画面にはキーの末尾 4 文字だけを表示します。
 - Skill の導入では、選んだプロジェクト内の `.claude\skills\gputw\`、`.claude\commands\gputw-*.md`、`.agents\skills\gputw\` にだけ書き込みます。シンボリックリンクとジャンクションは拒否し、パッケージ内の各 Skill ファイルを `upstream.json` で固定した SHA-256 と照合します。
+- [Web アクセス](./web-access)は 127.0.0.1 だけで待ち受け、URL の秘密の文字列が正しくなければ何も返しません。`upload-to-vault` と `exec-in-instance` は提供せず、名前付きキーだけを使い、URL の秘密の文字列と Tunnel のトークンは Windows の資格情報マネージャーに保存します。cloudflared は起動のたびに `cloudflared.json` で固定した SHA-256 と照合します。
 
 ## キーの保存場所 {#where-keys-are-kept}
 

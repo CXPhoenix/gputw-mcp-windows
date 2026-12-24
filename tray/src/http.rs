@@ -173,12 +173,31 @@ impl Exchange {
 }
 
 pub fn get(host: &str, path: &str, bearer: Option<&Secret>) -> io::Result<Response> {
+    get_as("application/json", host, path, bearer)
+}
+
+/// Whether `name` exists according to Cloudflare's public DNS. Windows is not asked, because
+/// it and the network's DNS would remember for a while that a new name does not exist yet.
+pub fn name_exists(name: &str) -> io::Result<bool> {
+    let path = format!("/dns-query?name={name}&type=A");
+    let answer = get_as("application/dns-json", "cloudflare-dns.com", &path, None)?;
+    if answer.status != 200 {
+        return Err(io::Error::other(format!("HTTP {}", answer.status)));
+    }
+    let json: serde_json::Value =
+        serde_json::from_slice(&answer.body).map_err(|_| invalid("Unexpected answer"))?;
+    Ok(json["Answer"]
+        .as_array()
+        .is_some_and(|answers| !answers.is_empty()))
+}
+
+fn get_as(accept: &str, host: &str, path: &str, bearer: Option<&Secret>) -> io::Result<Response> {
     // Reserve once so appending the key never reallocates and leaves a copy behind.
     let capacity = 128 + bearer.map_or(0, |secret| secret.expose().len());
     let mut headers = Headers(Vec::with_capacity(capacity));
     headers
         .0
-        .extend("Accept: application/json\r\n".encode_utf16());
+        .extend(format!("Accept: {accept}\r\n").encode_utf16());
     if let Some(secret) = bearer {
         headers.0.extend("Authorization: Bearer ".encode_utf16());
         headers.0.extend(secret.expose().encode_utf16());

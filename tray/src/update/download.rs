@@ -152,11 +152,33 @@ pub fn fetch(
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(u64),
 ) -> Result<Verified, Failure> {
-    fs::create_dir_all(folder).map_err(Failure::File)?;
     let name = format!(
         "{PREFIX}{release}-{:016x}",
         random().map_err(Failure::File)?
     );
+    store(
+        &mut |sink| source.read(release, INSTALLER_NAME, sink),
+        installer,
+        folder,
+        &name,
+        cancel,
+        progress,
+    )
+}
+
+/// Hands a whole file to the sink in pieces, and stops when the sink fails.
+pub type Reader<'a> = dyn FnMut(&mut Sink) -> io::Result<()> + 'a;
+
+/// Stores what `read` delivers as `<name>.exe` in `folder`, if it is the `expected` file.
+pub fn store(
+    read: &mut Reader,
+    expected: &Installer,
+    folder: &Path,
+    name: &str,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(u64),
+) -> Result<Verified, Failure> {
+    fs::create_dir_all(folder).map_err(Failure::File)?;
     let partial = folder.join(format!("{name}.{PARTIAL}"));
     let complete = folder.join(format!("{name}.{COMPLETE}"));
 
@@ -172,7 +194,7 @@ pub fn fetch(
         keep: false,
     };
     // Takes the file, so it is closed before Windows has to rename or delete it.
-    receive(source, release, installer, file, cancel, progress)?;
+    receive(read, expected, file, cancel, progress)?;
     fs::rename(&partial, &complete).map_err(Failure::File)?;
     unfinished.keep = true;
 
@@ -180,21 +202,17 @@ pub fn fetch(
         path: complete.clone(),
         keep: false,
     };
-    let lock = lock_if_unchanged(&complete, installer)?;
+    let verified = open_verified(&complete, expected)?;
     if cancel.load(Ordering::Relaxed) {
-        // `lock` is dropped first, then `unverified` deletes the file.
+        // `verified` is dropped first, then `unverified` deletes the file.
         return Err(Failure::Cancelled);
     }
     unverified.keep = true;
-    Ok(Verified {
-        path: complete,
-        _lock: lock,
-    })
+    Ok(verified)
 }
 
 fn receive(
-    source: &dyn Source,
-    release: Version,
+    read: &mut Reader,
     installer: &Installer,
     mut file: File,
     cancel: &AtomicBool,
@@ -204,7 +222,7 @@ fn receive(
     let mut received = 0;
     // Why the sink stopped the transfer, which `read` only reports as an I/O error.
     let mut stopped = None;
-    let result = source.read(release, INSTALLER_NAME, &mut |piece| {
+    let result = read(&mut |piece| {
         let total = received + piece.len() as u64;
         let failure = if cancel.load(Ordering::Relaxed) {
             Failure::Cancelled
@@ -236,6 +254,15 @@ fn receive(
         return Err(Failure::Mismatch);
     }
     Ok(())
+}
+
+/// The file at `path`, if it is the `expected` one.
+pub fn open_verified(path: &Path, expected: &Installer) -> Result<Verified, Failure> {
+    let lock = lock_if_unchanged(path, expected)?;
+    Ok(Verified {
+        path: path.to_owned(),
+        _lock: lock,
+    })
 }
 
 /// Opens the file so that nobody can change it, and only then checks its content.
@@ -279,9 +306,14 @@ pub fn clean(folder: &Path) {
     }
 }
 
-/// Where updates are stored. The path comes from Windows, not from `LOCALAPPDATA`, which the
-/// program that started the launcher can set to a folder others can write to.
+/// Where updates are stored.
 pub fn folder() -> io::Result<PathBuf> {
+    Ok(data_folder()?.join("updates"))
+}
+
+/// The launcher's data folder, for programs it downloads and runs. The path comes from Windows, not from `LOCALAPPDATA`, which the
+/// program that started the launcher can set to a folder others can write to.
+pub fn data_folder() -> io::Result<PathBuf> {
     let mut text = null_mut();
     let status = unsafe { SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, null_mut(), &mut text) };
     let base = unsafe { from_wide_ptr(text) };
@@ -290,7 +322,7 @@ pub fn folder() -> io::Result<PathBuf> {
         return Err(io::Error::from_raw_os_error(status));
     }
     let data = DataDir::for_instance(Path::new(&base), instance::current()?.as_deref());
-    Ok(data.root().join("updates"))
+    Ok(data.root().to_owned())
 }
 
 fn random() -> io::Result<u64> {

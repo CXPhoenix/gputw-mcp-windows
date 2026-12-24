@@ -50,6 +50,10 @@ gputw-mcp-cli [--json] <command>
   skill unpin <project-folder>
   skill list
   connections
+  web status|start|stop|url|renew|download
+  web set [--mode temporary|fixed|local] [--key <name>|--default-key]
+          [--hostname <hostname>] [--protocol auto|quic|http2] [--port <port>]
+  web token [--stdin|--clear]
   --version
 ```
 
@@ -86,3 +90,17 @@ gputw-mcp-cli [--json] <command>
 ### 接続 {#connections}
 
 `connections` は、現在の Windows セッションで有効な接続を一覧表示します。プロセス ID、クライアント、キー、キーの取得元、接続の開始時刻を表示します。
+
+### Web アクセス {#web-access}
+
+| コマンド | 動作 |
+| --- | --- |
+| `web status` | Web アクセスが動作中かどうかと設定を表示します。URL の秘密の文字列は隠します。 |
+| `web set …` | 設定を変更します。`--mode` は `temporary`、`fixed`、`local`、`--protocol` は `auto`、`quic`、`http2` です。次回の起動から有効です。 |
+| `web token [--stdin\|--clear]` | 自分の Cloudflare Tunnel のトークンを保存または削除します。トークンを引数にすることはできません。 |
+| `web download` | cloudflared をダウンロードします。実行すると、Cloudflare のライセンスと利用規約に同意したことになります。 |
+| `web start` / `web stop` | Web アクセスを起動して URL が使えるまで待つか、停止します。**`temporary` モードでは起動のたびに URL が変わります。** |
+| `web url` | URL 全体を表示します。パスワードと同じように扱ってください。 |
+| `web renew` | URL の秘密の文字列を交換します。以前の URL はすぐに使えなくなります。 |
+
+設定手順は[ブラウザー AI](../guide/web-access)を参照してください。

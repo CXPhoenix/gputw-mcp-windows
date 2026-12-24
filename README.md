@@ -46,6 +46,7 @@ The full documentation, with screenshots of the app, lives at **[https://cxphoen
 - [Quick start](https://cxphoenix.github.io/gputw-mcp-windows/guide/getting-started)
 - [API keys](https://cxphoenix.github.io/gputw-mcp-windows/guide/api-keys)
 - [GPUtw Skill](https://cxphoenix.github.io/gputw-mcp-windows/guide/skill)
+- [Browser AI (MCP URL)](https://cxphoenix.github.io/gputw-mcp-windows/guide/web-access)
 - [Notification area](https://cxphoenix.github.io/gputw-mcp-windows/guide/notification-area)
 - [Security notes](https://cxphoenix.github.io/gputw-mcp-windows/guide/security)
 - [Command line](https://cxphoenix.github.io/gputw-mcp-windows/reference/cli)

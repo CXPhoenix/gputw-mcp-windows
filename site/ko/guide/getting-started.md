@@ -80,7 +80,7 @@ AI 도구를 다시 시작한 뒤 `list-gpus`로 공개 GPU 카탈로그를 조�
 
 ## GPUtw MCP Manager 열기 {#open-gputw-mcp-manager}
 
-시작 메뉴에서 **GPUtw MCP Manager**를 열거나 `gputw-mcp.exe`를 두 번 클릭합니다. **Keys** 탭에서는 API 키와 그 키를 사용 중인 연결을 관리하고, **Skill** 탭에서는 프로젝트에 GPUtw Skill을 설치합니다.
+시작 메뉴에서 **GPUtw MCP Manager**를 열거나 `gputw-mcp.exe`를 두 번 클릭합니다. **Keys** 탭에서는 API 키와 그 키를 사용 중인 연결을 관리하고, **Skill** 탭에서는 프로젝트에 GPUtw Skill을 설치합니다. **Browser AI** 탭에서는 브라우저 AI용 URL을 만듭니다.
 
 ::: info 참고
 앱 화면은 영어로 표시됩니다.
@@ -105,4 +105,5 @@ AI 도구를 다시 시작한 뒤 `list-gpus`로 공개 GPU 카탈로그를 조�
 
 - [API 키](./api-keys): 이름 있는 키, 기본 키, 연결이 어떤 키를 사용하는지 설명합니다.
 - [GPUtw Skill](./skill): AI 어시스턴트에 GPUtw 사용법을 가르칩니다.
+- [브라우저 AI](./web-access): claude.ai, ChatGPT 등에서 쓰는 URL.
 - [알림 영역](./notification-area): 아이콘과 메뉴에 표시되는 내용을 설명합니다.

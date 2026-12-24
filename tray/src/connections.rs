@@ -8,7 +8,8 @@
 use crate::instance;
 use crate::keys::name::KeyName;
 use crate::keys::resolve::KeySource;
-use crate::win::{shared, wide, Handle, UserSecurity};
+use crate::shared_memory;
+use crate::win::Handle;
 use std::io;
 use std::mem::size_of;
 use std::sync::atomic::{AtomicU16, AtomicU64, Ordering};
@@ -16,13 +17,8 @@ use windows_sys::Win32::Foundation::{
     CloseHandle, GetLastError, ERROR_INVALID_PARAMETER, FILETIME, INVALID_HANDLE_VALUE,
     WAIT_TIMEOUT,
 };
-use windows_sys::Win32::Storage::FileSystem::READ_CONTROL;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
-};
-use windows_sys::Win32::System::Memory::{
-    CreateFileMappingW, MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, FILE_MAP, FILE_MAP_READ,
-    FILE_MAP_WRITE, MEMORY_MAPPED_VIEW_ADDRESS, PAGE_READWRITE,
 };
 use windows_sys::Win32::System::Threading::{
     GetProcessTimes, OpenProcess, WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -77,30 +73,8 @@ struct Record {
     text: [AtomicU16; RECORD_UNITS],
 }
 
-/// A mapped view of one section.
-struct View(MEMORY_MAPPED_VIEW_ADDRESS);
-
-impl View {
-    fn map(section: &Handle, access: FILE_MAP) -> io::Result<Self> {
-        // Fails when the section is smaller than a record.
-        let view = unsafe { MapViewOfFile(section.raw(), access, 0, 0, size_of::<Record>()) };
-        if view.Value.is_null() {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(Self(view))
-    }
-
-    fn record(&self) -> &Record {
-        // Views are page aligned, at least one record long and zeroed when created.
-        unsafe { &*self.0.Value.cast::<Record>() }
-    }
-}
-
-impl Drop for View {
-    fn drop(&mut self) {
-        unsafe { UnmapViewOfFile(self.0) };
-    }
-}
+// Atomics only.
+unsafe impl shared_memory::Record for Record {}
 
 /// Keeps this connection listed until it is dropped or the process ends.
 pub struct Registration {
@@ -108,37 +82,38 @@ pub struct Registration {
 }
 
 pub fn register(key: Option<&KeyName>, source: KeySource) -> io::Result<Registration> {
-    register_in(&instance::suffix()?, key, source)
+    let client = parent_process_name().unwrap_or_default();
+    register_in(&instance::suffix()?, &client, key, source)
 }
 
-fn register_in(suffix: &str, key: Option<&KeyName>, source: KeySource) -> io::Result<Registration> {
+/// Lists this process as `client` instead of naming the program that started it.
+pub fn register_as(
+    client: &str,
+    key: Option<&KeyName>,
+    source: KeySource,
+) -> io::Result<Registration> {
+    register_in(&instance::suffix()?, client, key, source)
+}
+
+fn register_in(
+    suffix: &str,
+    client: &str,
+    key: Option<&KeyName>,
+    source: KeySource,
+) -> io::Result<Registration> {
     let pid = std::process::id();
     let Liveness::Alive(created) = process_liveness(pid) else {
         return Err(io::Error::other("cannot read this process's creation time"));
     };
-    let security = UserSecurity::new()?;
-    let section = shared(Handle::new(unsafe {
-        CreateFileMappingW(
-            INVALID_HANDLE_VALUE,
-            &security.attributes(),
-            PAGE_READWRITE,
-            0,
-            size_of::<Record>() as u32,
-            wide(&section_name(suffix, pid)).as_ptr(),
-        )
-    })?)?;
+    let (section, view) = shared_memory::create::<Record>(&section_name(suffix, pid))?;
     let text = format!(
         "{}\n{}\n{}",
-        sanitize(&parent_process_name().unwrap_or_default()),
+        sanitize(client),
         key.map_or("", KeyName::as_str),
         source.as_str()
     );
-    let view = View::map(&section, FILE_MAP_WRITE)?;
     let record = view.record();
-    let units = text.encode_utf16().take(RECORD_UNITS - 1).chain([0]);
-    for (target, unit) in record.text.iter().zip(units) {
-        target.store(unit, Ordering::Relaxed);
-    }
+    shared_memory::store_text(&record.text, &text);
     record.created.store(created, Ordering::Release);
     Ok(Registration { _section: section })
 }
@@ -157,12 +132,7 @@ fn list_in(suffix: &str) -> io::Result<Vec<Connection>> {
 }
 
 fn read(suffix: &str, pid: u32) -> Option<Connection> {
-    let name = wide(&section_name(suffix, pid));
-    let section =
-        Handle::new(unsafe { OpenFileMappingW(FILE_MAP_READ | READ_CONTROL, 0, name.as_ptr()) })
-            .and_then(shared)
-            .ok()?;
-    let view = View::map(&section, FILE_MAP_READ).ok()?;
+    let view = shared_memory::open::<Record>(&section_name(suffix, pid)).ok()?;
     let record = view.record();
     let created = record.created.load(Ordering::Acquire);
     match process_liveness(pid) {
@@ -171,13 +141,7 @@ fn read(suffix: &str, pid: u32) -> Option<Connection> {
         Liveness::Unknown if created != 0 => {}
         _ => return None,
     }
-    let units: Vec<u16> = record
-        .text
-        .iter()
-        .map(|unit| unit.load(Ordering::Relaxed))
-        .take_while(|&unit| unit != 0)
-        .collect();
-    let text = String::from_utf16_lossy(&units);
+    let text = shared_memory::load_text(&record.text);
     let mut lines = text.split('\n').map(sanitize);
     let mut line = || lines.next().unwrap_or_default();
     Some(Connection {
@@ -328,11 +292,13 @@ mod tests {
     fn registrations_are_listed_until_dropped() {
         let suffix = format!(".unit-{}", std::process::id());
         assert!(list_in(&suffix).unwrap().is_empty());
-        let registration = register_in(&suffix, Some(&name("school")), KeySource::Flag).unwrap();
+        let registration =
+            register_in(&suffix, "codex.exe", Some(&name("school")), KeySource::Flag).unwrap();
         let listed = list_in(&suffix).unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].pid, std::process::id());
-        assert!(!listed[0].client.is_empty());
+        assert_eq!(listed[0].client, "codex.exe");
+        assert!(!parent_process_name().unwrap_or_default().is_empty());
         assert_eq!(listed[0].key, Some(name("school")));
         assert_eq!(listed[0].source, KeySource::Flag);
         // Other test groups do not see it.
@@ -344,8 +310,9 @@ mod tests {
     #[test]
     fn records_of_another_process_or_unfinished_ones_are_ignored() {
         let suffix = format!(".unit-{}-stale", std::process::id());
-        let registration = register_in(&suffix, None, KeySource::Unset).unwrap();
-        let view = View::map(&registration._section, FILE_MAP_WRITE).unwrap();
+        let _registration = register_in(&suffix, "", None, KeySource::Unset).unwrap();
+        let (_section, view) =
+            shared_memory::create::<Record>(&section_name(&suffix, std::process::id())).unwrap();
         // A reused PID has another creation time, and zero means still being written.
         for created in [1, 0] {
             view.record().created.store(created, Ordering::Release);

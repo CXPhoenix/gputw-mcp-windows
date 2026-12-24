@@ -30,6 +30,13 @@ pub fn target_prefix(instance: Option<&str>) -> String {
     }
 }
 
+fn web_prefix(instance: Option<&str>) -> String {
+    match instance {
+        Some(name) => format!("GPUtw MCP.{name}/web/"),
+        None => "GPUtw MCP/web/".to_owned(),
+    }
+}
+
 /// Credential Manager refuses service logons and some sandboxes with these errors.
 pub fn is_unavailable(error: &io::Error) -> bool {
     matches!(
@@ -55,6 +62,13 @@ impl CredentialVault {
 
     pub fn current() -> io::Result<Self> {
         Ok(Self::for_instance(instance::current()?.as_deref()))
+    }
+
+    /// Secrets of web access, kept apart so that they never show up as API keys.
+    pub fn web() -> io::Result<Self> {
+        Ok(Self {
+            prefix: web_prefix(instance::current()?.as_deref()),
+        })
     }
 
     pub fn target(&self, name: &KeyName) -> String {
@@ -275,6 +289,8 @@ mod tests {
             CredentialVault::for_instance(Some("test-1")).target(&name),
             "GPUtw MCP.test-1/key/school"
         );
+        assert_eq!(web_prefix(None), "GPUtw MCP/web/");
+        assert_eq!(web_prefix(Some("test-1")), "GPUtw MCP.test-1/web/");
     }
 
     #[test]

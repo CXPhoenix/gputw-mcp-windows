@@ -39,6 +39,32 @@ _Avoid_: 有效期限
 A **金鑰** that GPUtw currently refuses. The reason is unknown: it may have expired, been revoked, or the platform may be failing. Not the same as having passed its **到期日**.
 _Avoid_: 金鑰過期 (when the reason is not known)
 
+## Web access
+
+**瀏覽器存取** (Web access):
+The mode in which the launcher offers the MCP server under an **MCP 網址** instead of over stdio, for AI assistants that run in a browser.
+_Avoid_: 遠端 MCP, 分享
+
+**MCP 網址** (MCP URL):
+The address that a browser AI is given. It contains the **網址密碼**.
+_Avoid_: 端點, endpoint
+
+**網址密碼** (URL secret):
+The random part of the **MCP 網址**. Whoever knows it can use the key behind the URL.
+_Avoid_: token, 金鑰
+
+**臨時網址** (Temporary URL):
+An **MCP 網址** from a free Cloudflare tunnel. Every start creates another one.
+_Avoid_: 免費網址, quick tunnel (in the interface)
+
+**固定網址** (Fixed URL):
+An **MCP 網址** on a hostname of the user's own Cloudflare tunnel.
+_Avoid_: 永久網址
+
+**Tunnel token**:
+What cloudflared needs to run the user's own Cloudflare tunnel. Not a **金鑰**.
+_Avoid_: 金鑰
+
 ## Platform
 
 **平台狀態** (Platform status):

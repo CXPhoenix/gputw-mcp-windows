@@ -21,20 +21,22 @@ Never commit a private key, put one in GitHub Secrets, or type a passphrase as p
 
 ## Each release
 
-1. Merge the version change, check out that commit and build the package and the installer.
+1. Check `cloudflared.json`. Cloudflare supports a version for one year. To raise it, take version, size and SHA-256 of `cloudflared-windows-amd64.exe` from `gh api repos/cloudflare/cloudflared/releases/latest`, compare the hash with the release notes, and try a temporary URL before the release.
+
+2. Merge the version change, check out that commit and build the package and the installer.
 
    ```powershell
    .\package-windows.ps1
    .\package-installer.ps1
    ```
 
-2. Sign the update information. This writes `gputw-mcp-update.json` and `gputw-mcp-update.json.sig` next to the installer. Do not rebuild the installer afterwards.
+3. Sign the update information. This writes `gputw-mcp-update.json` and `gputw-mcp-update.json.sig` next to the installer. Do not rebuild the installer afterwards.
 
    ```powershell
    .\sign-update.ps1 -PrivateKey "$HOME\gputw-mcp-keys\primary.pem"
    ```
 
-3. Create the GitHub release as a **draft**, upload the ZIP, the installer and both update files, and only then publish it. Launchers can look for a new release at any time and must find every file.
+4. Create the GitHub release as a **draft**, upload the ZIP, the installer and both update files, and only then publish it. Launchers can look for a new release at any time and must find every file.
 
 ## When the primary key is lost or stolen
 

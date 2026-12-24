@@ -79,14 +79,14 @@ en.OpenManager=Open GPUtw MCP Manager to add a key and connect an AI tool
 zhTW.OpenManager=開啟「GPUtw MCP 管理」，新增金鑰並連接 AI 工具
 ja.OpenManager=GPUtw MCP Manager を開いて、キーの追加と AI ツールへの接続を行う
 ko.OpenManager=GPUtw MCP Manager를 열어 키를 추가하고 AI 도구에 연결
-en.StopRunning=GPUtw MCP is in use. Continuing closes GPUtw MCP Manager and stops the local MCP connections of your AI tools; cloud GPU instances keep running.
-zhTW.StopRunning=GPUtw MCP 正在使用中。繼續的話會關閉「GPUtw MCP 管理」，並停止 AI 工具在本機的 MCP 連線；雲端 GPU 執行個體會繼續執行。
-ja.StopRunning=GPUtw MCP は使用中です。続行すると GPUtw MCP Manager を閉じ、AI ツールのローカル MCP 接続を停止します。クラウドの GPU インスタンスは動作し続けます。
-ko.StopRunning=GPUtw MCP를 사용 중입니다. 계속하면 GPUtw MCP Manager를 닫고 AI 도구의 로컬 MCP 연결을 중지합니다. 클라우드 GPU 인스턴스는 계속 실행됩니다.
-en.Reconnect=Restart your AI tools afterwards to connect again.
-zhTW.Reconnect=完成後請重新開啟 AI 工具，才能再次連線。
-ja.Reconnect=再び接続するには、完了後に AI ツールを再起動してください。
-ko.Reconnect=다시 연결하려면 완료 후 AI 도구를 다시 시작하세요.
+en.StopRunning=GPUtw MCP is in use. Continuing closes GPUtw MCP Manager and stops the local MCP connections of your AI tools and web access for browser AI; cloud GPU instances keep running.
+zhTW.StopRunning=GPUtw MCP 正在使用中。繼續的話會關閉「GPUtw MCP 管理」，並停止 AI 工具在本機的 MCP 連線與瀏覽器存取；雲端 GPU 執行個體會繼續執行。
+ja.StopRunning=GPUtw MCP は使用中です。続行すると GPUtw MCP Manager を閉じ、AI ツールのローカル MCP 接続とブラウザー AI 用の Web アクセスを停止します。クラウドの GPU インスタンスは動作し続けます。
+ko.StopRunning=GPUtw MCP를 사용 중입니다. 계속하면 GPUtw MCP Manager를 닫고 AI 도구의 로컬 MCP 연결과 브라우저 AI용 웹 액세스를 중지합니다. 클라우드 GPU 인스턴스는 계속 실행됩니다.
+en.Reconnect=Restart your AI tools afterwards to connect again. If you use web access, start it again in GPUtw MCP Manager; a temporary URL will change.
+zhTW.Reconnect=完成後請重新開啟 AI 工具，才能再次連線。如果有使用瀏覽器存取，請到「GPUtw MCP 管理」重新啟動；臨時網址會更換。
+ja.Reconnect=再び接続するには、完了後に AI ツールを再起動してください。Web アクセスを使っている場合は、GPUtw MCP Manager で起動し直してください。一時的な URL は変わります。
+ko.Reconnect=다시 연결하려면 완료 후 AI 도구를 다시 시작하세요. 웹 액세스를 사용 중이라면 GPUtw MCP Manager에서 다시 시작하세요. 임시 URL은 바뀝니다.
 en.StillRunning=GPUtw MCP is still in use. Close your AI tools, GPUtw MCP Manager and any gputw-mcp-cli command, then try again.
 zhTW.StillRunning=GPUtw MCP 仍在使用中。請關閉 AI 工具、「GPUtw MCP 管理」與執行中的 gputw-mcp-cli 指令，然後再試一次。
 ja.StillRunning=GPUtw MCP はまだ使用中です。AI ツール、GPUtw MCP Manager、実行中の gputw-mcp-cli コマンドを終了してから、もう一度お試しください。
@@ -108,6 +108,10 @@ Name: "{localappdata}\GPUtw-MCP"
 
 [Files]
 Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+
+[UninstallDelete]
+; The program that web access downloads (tray/src/web/cloudflared.rs). Settings and keys stay.
+Type: filesandordirs; Name: "{localappdata}\GPUtw-MCP\{#Instance == "" ? "" : Instance + "\"}cloudflared"
 
 [Icons]
 Name: "{autoprograms}\{cm:ManagerName}{#Suffix}"; Filename: "{app}\gputw-mcp.exe"

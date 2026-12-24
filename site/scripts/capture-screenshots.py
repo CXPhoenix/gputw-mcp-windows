@@ -10,8 +10,8 @@ interactive user's keys, projects and settings are never read or shown. Demo key
 fake, are never checked against GPUtw (they are marked as checked in the test group's
 keys.json), and are removed again together with every other piece of demo state.
 
-Output: site/public/screenshots/<lang>/{manager-keys,manager-skill,dialog-add-key,
-dialog-connect,tray-menu}.png for each language, plus tray-starting.png,
+Output: site/public/screenshots/<lang>/{manager-keys,manager-skill,manager-web,
+manager-web-fixed,dialog-add-key,dialog-connect,tray-menu}.png for each language, plus tray-starting.png,
 tray-connected.png and app-icon.png in site/public/screenshots/.
 """
 
@@ -51,6 +51,8 @@ TRAY_MESSAGE = WM_APP + 1
 VK_ESCAPE = 0x1B
 IDCANCEL = 2
 TAB, KEY_LIST, ADD, CONNECT = 10, 17, 20, 26
+WEB_MODE = 52
+CB_SETCURSEL, CBN_SELCHANGE = 0x014E, 1
 TCM_SETCURFOCUS = 0x1330
 LVM_GETITEMCOUNT = 0x1004
 LVM_SETITEMSTATE = 0x102B
@@ -597,6 +599,13 @@ def capture_form(manager, pid, command, path):
     time.sleep(0.3)
 
 
+def select_mode(manager, index):
+    """Picks an entry of the URL list on the Browser AI page, as a click would."""
+    combo = user.GetDlgItem(manager, WEB_MODE)
+    send(combo, CB_SETCURSEL, index, 0)
+    send(manager, WM_COMMAND, WEB_MODE | (CBN_SELCHANGE << 16), combo)
+
+
 def capture_manager(app, lang, out):
     user.AllowSetForegroundWindow(0xFFFFFFFF)
     process = subprocess.Popen([str(app.exe)], env=app.env(lang))
@@ -623,6 +632,14 @@ def capture_manager(app, lang, out):
         time.sleep(1.5)
         look_active(manager)
         save(capture_window(manager), out / "manager-skill.png")
+
+        send(user.GetDlgItem(manager, TAB), TCM_SETCURFOCUS, 2, 0)
+        time.sleep(1.5)
+        look_active(manager)
+        save(capture_window(manager), out / "manager-web.png")
+        select_mode(manager, 1)
+        time.sleep(0.6)
+        save(capture_window(manager), out / "manager-web-fixed.png")
 
         post(manager, WM_CLOSE)
         process.wait(TIMEOUT)

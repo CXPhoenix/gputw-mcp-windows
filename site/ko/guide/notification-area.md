@@ -29,6 +29,7 @@ MCP 클라이언트가 연결되어 있는 동안 GPUtw MCP는 Windows 알림 �
 | 노란색 아이콘 | MCP 서버를 시작하는 중입니다. |
 | 초록색 아이콘 | 공식 서버가 MCP 초기화 요청에 응답했습니다. |
 | **Key: …** | 이 연결이 사용하는 키를 표시하고, GPUtw가 키를 거부했거나 만료일이 가까우면 함께 알려 줍니다. |
+| **Web access: on…** | [웹 액세스](./web-access)가 실행 중일 때만 나타납니다. GPUtw MCP Manager의 해당 페이지를 엽니다. |
 | **Manage…** | GPUtw MCP Manager를 엽니다. |
 | **Platform status: …** | GPUtw 플랫폼이 정상인지, 성능이 저하되었는지, 장애가 있는지 보여 줍니다. 상태 페이지를 엽니다. |
 | **Platform announcements (N)** | 게시 중인 GPUtw 플랫폼 공지를 나열합니다. 각 항목은 상태 페이지를 엽니다. |

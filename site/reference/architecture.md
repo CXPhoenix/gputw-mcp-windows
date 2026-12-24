@@ -7,6 +7,14 @@ MCP client ── stdio ── Rust launcher ── stdio ── Official GPUtw 
 
 The MCP client starts `gputw-mcp.exe --stdio`. The Rust launcher resolves the API key for the connection, starts the official GPUtw MCP server on the bundled Node.js runtime, and passes MCP messages between the two over stdio. The same launcher owns the notification-area icon for every client in the Windows session.
 
+For [browser AI](../guide/web-access), `gputw-mcp.exe --web` takes the place of the MCP client:
+
+```text
+Browser AI ── HTTPS ── Cloudflare ── cloudflared ── HTTP ── Rust launcher ── stdio ── Official GPUtw MCP
+```
+
+All HTTP clients share one official server. The reasons for this design are in [ADR 0007](https://github.com/CXPhoenix/gputw-mcp-windows/blob/main/docs/adr/0007-web-access-over-secret-url.md).
+
 ## What this repository maintains {#what-this-repository-maintains}
 
 This repository maintains the Windows integration and packaging. GPUtw maintains the MCP tools and API behavior in its own repository.

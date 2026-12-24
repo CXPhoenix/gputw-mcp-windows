@@ -9,6 +9,7 @@ use crate::platform::{self, Check, Finish, Tracker};
 use crate::text::{fill, t, Text};
 use crate::update::install;
 use crate::updates::{self, Cache, Report, Source, Version, APP_VERSION, RELEASE_URL};
+use crate::web;
 use crate::win::wide;
 use std::cell::{Cell, RefCell};
 use std::io;
@@ -35,6 +36,7 @@ const RELEASE_NOTES: usize = 3;
 const MANAGE: usize = 4;
 const STATUS_PAGE: usize = 5;
 const DOWNLOAD: usize = 6;
+const WEB_ACCESS: usize = 7;
 const MENU_TIMER: usize = 1;
 const UPDATE_TIMER: usize = 2;
 const STATUS_TIMER: usize = 3;
@@ -328,6 +330,11 @@ impl Notification {
             if !key_line.is_empty() {
                 AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, wide(&key_line).as_ptr());
             }
+            // Web access is another process, which may outlive the one with the icon.
+            if web::state::current().is_some() {
+                let line = wide(text.menu_web_access);
+                AppendMenuW(menu, MF_STRING, WEB_ACCESS, line.as_ptr());
+            }
             AppendMenuW(menu, MF_STRING, MANAGE, wide(text.menu_manage).as_ptr());
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
             if self.append_platform(menu, text) {
@@ -373,6 +380,7 @@ impl Notification {
                     RELEASE_NOTES => launch::open_url(RELEASE_URL),
                     DOWNLOAD => launch::act(NoticeAction::Download),
                     MANAGE => launch::act(NoticeAction::Manager),
+                    WEB_ACCESS => launch::act(NoticeAction::Web),
                     STATUS_PAGE => launch::act(NoticeAction::Status),
                     EXIT => self.request_close(),
                     _ => {}

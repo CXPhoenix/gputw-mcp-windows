@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import tempfile
 import unittest
@@ -114,6 +115,31 @@ class InstallerTests(unittest.TestCase):
         except FileNotFoundError:
             return None
 
+    def web_environment(self):
+        """Web access on this computer only, with an invented key."""
+        env = portable.isolated_env(self.instance)
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = str(probe.getsockname()[1])
+
+        def cli(*arguments, stdin=None):
+            subprocess.run(
+                [str(self.app / "gputw-mcp-cli.exe"), *arguments],
+                env=env, input=stdin, text=True, encoding="utf-8", capture_output=True, check=True, timeout=30,
+            )
+
+        def forget():
+            for name in ("key/itest", "web/url-secret"):
+                portable.delete_credential(self.instance, name)
+            data = Path(os.environ["LOCALAPPDATA"], "GPUtw-MCP", self.instance)
+            shutil.rmtree(data, ignore_errors=True)
+
+        self.addCleanup(forget)
+        secret = f"gputw_live_{uuid4().hex}\n"
+        cli("key", "add", "itest", "--stdin", "--no-check", stdin=secret)
+        cli("web", "set", "--mode", "local", "--port", port, "--key", "itest")
+        return env
+
     def connect(self, instance):
         session = portable.Session(instance, exe=self.app / "gputw-mcp.exe")
         self.addCleanup(session.cleanup)
@@ -148,8 +174,16 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse([path for path in stale if path.exists()])
         self.assertTrue((self.app / "skill/SKILL.md").is_file())
 
+        data = Path(os.environ["LOCALAPPDATA"], "GPUtw-MCP", self.instance)
+        self.addCleanup(shutil.rmtree, data, ignore_errors=True)
+        (data / "cloudflared").mkdir(parents=True)
+        (data / "cloudflared/cloudflared-1.2.3.exe").write_bytes(b"program")
+        (data / "web-access.json").write_text("{}", encoding="utf-8")
+
         self.assertEqual(self.uninstall(), 0)
         portable.wait_for(lambda: not self.app.exists(), "the program folder to be removed")
+        # Only what the app downloaded goes; settings stay.
+        self.assertEqual([path.name for path in data.iterdir()], ["web-access.json"])
         self.assertIsNone(self.uninstall_entry())
         self.assertEqual(self.shortcuts(), [])
 
@@ -169,8 +203,17 @@ class InstallerTests(unittest.TestCase):
             session.wait()
 
         session = self.connect(self.instance)
+        web = subprocess.Popen(
+            [str(self.app / "gputw-mcp.exe"), "--web"], env=self.web_environment()
+        )
+        self.addCleanup(web.kill)
+        portable.wait_for(
+            lambda: any(parent == web.pid for _, parent, _ in portable.process_snapshot()),
+            "web access to start its server",
+        )
         self.assertEqual(self.uninstall(), 0)
         session.wait()
+        self.assertEqual(web.wait(portable.TIMEOUT), 0)
         portable.wait_for(lambda: not self.app.exists(), "the program folder to be removed")
 
     def test_nothing_changes_when_the_package_stays_in_use(self):

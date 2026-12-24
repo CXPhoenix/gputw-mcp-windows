@@ -3,7 +3,7 @@
 use gputw_mcp::gui::manager::Purpose;
 use gputw_mcp::keys::name::KeyName;
 use gputw_mcp::text::t;
-use gputw_mcp::{args, gui, session, updates, win};
+use gputw_mcp::{args, gui, session, updates, web, win};
 use std::env;
 use std::ffi::OsString;
 use std::process::ExitCode;
@@ -51,6 +51,8 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
         None | Some("--keys") => ExitCode::from(gui::manager::run(Purpose::Open)),
+        Some("--web-access") => ExitCode::from(gui::manager::run(Purpose::Web)),
+        Some("--web") if arguments.len() == 1 => ExitCode::from(web::host::run()),
         Some("--update") if is_group(&arguments[1..]) => {
             ExitCode::from(gui::manager::run(Purpose::Update))
         }

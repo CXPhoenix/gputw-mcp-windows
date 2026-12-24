@@ -7,6 +7,14 @@ MCP client ── stdio ── Rust launcher ── stdio ── Official GPUtw 
 
 MCP クライアントは `gputw-mcp.exe --stdio` を起動します。Rust 製のランチャーは、その接続で使う API キーを決定し、同梱の Node.js ランタイムで GPUtw 公式 MCP サーバーを起動して、両者の間で MCP メッセージを stdio で受け渡します。同じランチャーが、その Windows セッション内のすべてのクライアントのために通知領域のアイコンを保持します。
 
+[ブラウザー AI](../guide/web-access) では、`gputw-mcp.exe --web` が MCP クライアントの代わりになります。
+
+```text
+Browser AI ── HTTPS ── Cloudflare ── cloudflared ── HTTP ── Rust launcher ── stdio ── Official GPUtw MCP
+```
+
+すべての HTTP クライアントが 1 つの公式サーバーを共有します。設計の理由は [ADR 0007](https://github.com/CXPhoenix/gputw-mcp-windows/blob/main/docs/adr/0007-web-access-over-secret-url.md) にあります。
+
 ## このリポジトリが管理する範囲 {#what-this-repository-maintains}
 
 このリポジトリでは Windows への統合とパッケージの作成を管理しています。MCP ツールと API の動作は、GPUtw が公式リポジトリで管理しています。

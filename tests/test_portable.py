@@ -8,11 +8,13 @@ import os
 import shutil
 from pathlib import Path
 from queue import Empty, Queue
+import socket
 import subprocess
 import tempfile
 import threading
 import time
 import unittest
+from http.client import HTTPConnection
 from uuid import uuid4
 
 
@@ -138,6 +140,14 @@ def run_cli(instance, *arguments, stdin=None):
         timeout=30,
         **options,
     )
+
+
+def delete_credential(instance, name):
+    """Removes a secret of a test group from Credential Manager, if it is there."""
+    delete = C.WinDLL("advapi32", use_last_error=True).CredDeleteW
+    delete.argtypes = (W.LPCWSTR, W.DWORD, W.DWORD)
+    if not delete(f"GPUtw MCP.{instance}/{name}", 1, 0) and C.get_last_error() != 1168:
+        raise C.WinError(C.get_last_error())
 
 
 def delete_registry_tree(path):
@@ -477,6 +487,155 @@ class SkillInstallTests(unittest.TestCase):
         self.assertEqual(result["error"]["code"], "unmanaged")
         self.assertEqual((clone / "SKILL.md").read_text(encoding="utf-8"), "my clone")
         self.assertEqual(self.skill("list")[1]["projects"], [])
+
+
+@unittest.skipUnless(os.name == "nt", "This integration test requires Windows.")
+class WebAccessTests(unittest.TestCase):
+    """Web access on this computer only. Nothing here opens a tunnel."""
+
+    # They read local files or open a root shell, so a URL must never offer them.
+    WITHHELD = {"upload-to-vault", "exec-in-instance"}
+
+    def setUp(self):
+        self.assertTrue(CLI.is_file(), f"CLI not found at {CLI}")
+        self.instance = f"test-{uuid4().hex}"
+        self.data = Path(os.environ["LOCALAPPDATA"]) / "GPUtw-MCP" / self.instance
+        self.addCleanup(self.remove_instance_state)
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            self.port = probe.getsockname()[1]
+        # An invented key, so that a real one on this computer is never used.
+        added = run_cli(
+            self.instance, "key", "add", "itest", "--stdin", "--no-check",
+            stdin=f"gputw_live_{uuid4().hex}\n",
+        )
+        self.assertEqual(added.returncode, 0, added.stderr)
+        self.web("set", "--mode", "local", "--port", str(self.port), "--key", "itest")
+
+    def remove_instance_state(self):
+        run_cli(self.instance, "web", "stop")
+        run_cli(self.instance, "web", "token", "--clear")
+        run_cli(self.instance, "key", "remove", "itest", "--yes")
+        delete_credential(self.instance, "web/url-secret")
+        shutil.rmtree(self.data, ignore_errors=True)
+
+    def web(self, *arguments, code=0):
+        result = run_cli(self.instance, "web", *arguments)
+        self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+        return json.loads(result.stdout)
+
+    def request(self, method, path, body=None, **headers):
+        connection = HTTPConnection("127.0.0.1", self.port, timeout=TIMEOUT)
+        self.addCleanup(connection.close)
+        headers = {name.replace("_", "-"): value for name, value in headers.items()}
+        if body is not None:
+            headers.setdefault("Content-Type", "application/json")
+        connection.request(method, path, None if body is None else json.dumps(body), headers)
+        response = connection.getresponse()
+        content = response.read()
+        return response.status, json.loads(content) if content else None
+
+    def call(self, path, request_id, method, **params):
+        message = {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}
+        status, answer = self.request("POST", path, message)
+        self.assertEqual((status, answer["id"]), (200, request_id))
+        return answer
+
+    def test_a_url_serves_the_official_server(self):
+        self.assertEqual(self.web("url", code=1)["error"]["code"], "no-url")
+        started = self.web("start")
+        self.assertEqual((started["state"], started["mode"]), ("ready", "local"))
+        url = self.web("url")["url"]
+        prefix = f"http://127.0.0.1:{self.port}"
+        self.assertTrue(url.startswith(f"{prefix}/mcp/"), url)
+        path = url.removeprefix(prefix)
+        secret = path.removeprefix("/mcp/")
+        self.assertEqual(len(secret), 43)
+        self.assertNotIn(secret, json.dumps(started) + json.dumps(self.web("status")))
+        self.assertEqual(self.web("start", code=1)["error"]["code"], "already-running")
+
+        upstream = json.loads(EXE.with_name("upstream.json").read_text(encoding="utf-8-sig"))
+        initialized = self.call(
+            path, 0, "initialize", protocolVersion="2025-11-25", capabilities={},
+            clientInfo={"name": "web-test", "version": "1"},
+        )["result"]
+        self.assertEqual(initialized["protocolVersion"], "2025-11-25")
+        self.assertEqual(initialized["serverInfo"]["version"], upstream["mcpVersion"])
+        ready = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+        self.assertEqual(self.request("POST", path, ready), (202, None))
+
+        # Fails when a new official tool still has to be checked; see web/bridge.rs.
+        session = Session(self.instance, "--key", "itest")
+        self.addCleanup(session.cleanup)
+        session.initialize()
+        official = {tool["name"] for tool in session.list_tools()}
+        session.close()
+        offered = {tool["name"] for tool in self.call(path, 0, "tools/list")["result"]["tools"]}
+        self.assertEqual(offered, official - self.WITHHELD)
+        for name in self.WITHHELD:
+            arguments = {"localPath": str(EXE.with_name("README.md")), "vaultPath": "x"}
+            refused = self.call(path, "a", "tools/call", name=name, arguments=arguments)
+            self.assertIn("error", refused)
+
+        # The official server would put this into the path of an API request.
+        escape = self.call(
+            path, 1, "tools/call", name="get-instance-status", arguments={"instanceId": "../x?"}
+        )
+        self.assertEqual(escape["error"]["message"], "Invalid instanceId")
+
+        # A client with a newer protocol falls back after this answer.
+        discover = {"jsonrpc": "2.0", "id": 1, "method": "server/discover"}
+        status, _ = self.request("POST", path, discover, MCP_Protocol_Version="2026-07-28")
+        self.assertEqual(status, 400)
+
+        for wrong in ("/", "/mcp", path[:-1], f"{path}/", f"/.well-known/oauth-protected-resource{path}"):
+            self.assertEqual(self.request("GET", wrong), (404, None), wrong)
+            self.assertEqual(self.request("POST", wrong, ready), (404, None), wrong)
+        self.assertEqual(self.request("GET", path)[0], 405)
+        self.assertEqual(self.request("POST", path, ready, Origin="https://evil.test")[0], 403)
+
+        log = (self.data / "web-access.log").read_text(encoding="utf-8")
+        self.assertNotIn(secret, log)
+        self.assertIn("tools/call refused", log)
+
+        self.web("renew")
+        wait_for(lambda: self.request("POST", path, ready)[0] == 404, "the old URL to stop working")
+        renewed = self.web("url")["url"].removeprefix(prefix)
+        self.assertEqual(self.request("POST", renewed, ready)[0], 202)
+
+        self.assertEqual(self.web("stop")["state"], "off")
+        self.assertEqual(self.web("status")["state"], "off")
+        with self.assertRaises(OSError):
+            self.request("GET", "/")
+
+    def test_only_this_computer_can_connect(self):
+        self.web("start")
+        addresses = {
+            item[4][0] for item in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+        } - {"127.0.0.1"}
+        for address in addresses:
+            with self.assertRaises(OSError, msg=address):
+                socket.create_connection((address, self.port), 1).close()
+
+    def test_starts_that_cannot_work_say_why(self):
+        with socket.socket() as other:
+            other.bind(("127.0.0.1", self.port))
+            other.listen()
+            self.assertEqual(self.web("start", code=1)["error"]["code"], "port-in-use")
+        self.web("set", "--mode", "temporary")
+        self.assertEqual(self.web("start", code=1)["error"]["code"], "cloudflared-missing")
+        self.assertEqual(self.web("status")["state"], "off")
+
+    def test_stopping_gputw_mcp_also_ends_web_access(self):
+        self.web("start")
+        tray = wait_for(
+            lambda: find_windows(f"GPUtwMcpTrayWindow.{self.instance}"), "the tray window"
+        )[0]
+        listed = json.loads(run_cli(self.instance, "connections").stdout)["connections"]
+        self.assertEqual([(item["client"], item["key"]) for item in listed], [("web-access", "itest")])
+        # What "Stop GPUtw MCP" in the menu does.
+        self.assertTrue(user.PostMessageW(tray, 0x0010, 0, 0))
+        wait_for(lambda: self.web("status")["state"] == "off", "web access to end")
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ export const SECTIONS = [
       { slug: 'guide/getting-started', title: { en: 'Quick start', 'zh-TW': '快速開始', ja: 'クイックスタート', ko: '빠른 시작' } },
       { slug: 'guide/api-keys', title: { en: 'API keys', 'zh-TW': 'API 金鑰', ja: 'API キー', ko: 'API 키' } },
       { slug: 'guide/skill', title: { en: 'GPUtw Skill', 'zh-TW': 'GPUtw Skill', ja: 'GPUtw Skill', ko: 'GPUtw Skill' } },
+      { slug: 'guide/web-access', title: { en: 'Browser AI (MCP URL)', 'zh-TW': '瀏覽器 AI（MCP 網址）', ja: 'ブラウザー AI（MCP の URL）', ko: '브라우저 AI(MCP URL)' } },
       { slug: 'guide/notification-area', title: { en: 'Notification area', 'zh-TW': '通知區域', ja: '通知領域', ko: '알림 영역' } },
       { slug: 'guide/security', title: { en: 'Security notes', 'zh-TW': '安全注意事項', ja: 'セキュリティ', ko: '보안 참고 사항' } },
     ],

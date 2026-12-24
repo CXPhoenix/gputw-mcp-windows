@@ -80,7 +80,7 @@ Claude Code 不會覆寫既有的登錄。要更換路徑或金鑰時，請先�
 
 ## 開啟「GPUtw MCP 管理」 {#open-gputw-mcp-manager}
 
-從開始功能表開啟 **「GPUtw MCP 管理」**，或點兩下 `gputw-mcp.exe`。「金鑰」分頁列出你的金鑰及正在使用它們的連線；「Skill」分頁可將 GPUtw Skill 安裝到專案。
+從開始功能表開啟 **「GPUtw MCP 管理」**，或點兩下 `gputw-mcp.exe`。「金鑰」分頁列出你的金鑰及正在使用它們的連線；「Skill」分頁可將 GPUtw Skill 安裝到專案；「瀏覽器 AI」分頁可為瀏覽器裡的 AI 產生網址。
 
 <figure class="doc-figure">
 
@@ -101,4 +101,5 @@ Claude Code 不會覆寫既有的登錄。要更換路徑或金鑰時，請先�
 
 - [API 金鑰](./api-keys)：具名金鑰、預設金鑰，以及連線會使用哪一支金鑰。
 - [GPUtw Skill](./skill)：讓你的 AI 助理學會使用 GPUtw。
+- [瀏覽器 AI](./web-access)：給 claude.ai、ChatGPT 等 AI 使用的網址。
 - [通知區域](./notification-area)：圖示與選單顯示的內容。

@@ -113,17 +113,20 @@ pub fn create(
     })
 }
 
-/// Starts `gputw-mcp.exe --keys`.
-pub fn open_manager() -> io::Result<()> {
-    let launcher = env::current_exe()?;
+/// Starts `gputw-mcp.exe` with one of its own options, on its own.
+pub fn detached(launcher: &Path, option: &str) -> io::Result<Started> {
     // Leave the MCP client's job if it allows that, so closing the client (which may kill
-    // its job) does not close the manager window too.
-    let started = match create(&launcher, "--keys", None, CREATE_BREAKAWAY_FROM_JOB) {
+    // its job) does not end this one too.
+    match create(launcher, option, None, CREATE_BREAKAWAY_FROM_JOB) {
         Err(error) if error.raw_os_error() == Some(ERROR_ACCESS_DENIED as i32) => {
-            create(&launcher, "--keys", None, 0)
+            create(launcher, option, None, 0)
         }
         result => result,
-    }?;
+    }
+}
+
+fn open_manager(option: &str) -> io::Result<()> {
+    let started = detached(&env::current_exe()?, option)?;
     unsafe { AllowSetForegroundWindow(started.id) };
     Ok(())
 }
@@ -133,7 +136,10 @@ pub fn act(action: NoticeAction) {
         NoticeAction::Nothing => {}
         NoticeAction::Releases => open_url(RELEASE_URL),
         NoticeAction::Manager => {
-            let _ = open_manager();
+            let _ = open_manager("--keys");
+        }
+        NoticeAction::Web => {
+            let _ = open_manager("--web-access");
         }
         NoticeAction::Status => open_url(&status_url(lang::content_lang())),
         NoticeAction::Download => {
