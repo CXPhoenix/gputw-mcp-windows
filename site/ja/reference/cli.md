@@ -5,7 +5,7 @@
 - `gputw-mcp.exe` は、クライアントに MCP を提供し、GPUtw MCP Manager を開きます。
 - `gputw-mcp-cli.exe` は、キーと Skill を扱うコンソールツールです。
 
-どちらもプログラムのフォルダーから実行してください。インストーラーを使った場合は `%LOCALAPPDATA%\Programs\GPUtw-MCP`、ZIP の場合は展開した `GPUtw-MCP` フォルダーです。
+どちらもプログラムのフォルダーから実行してください。インストーラーを使った場合は `%LOCALAPPDATA%\Programs\GPUtw-MCP`、ZIP の場合は展開した `GPUtw-MCP` フォルダーです。[Linux と macOS](#linux-and-macos) でも、いくつかの違いを除いて同じコマンドを使えます。
 
 ## gputw-mcp.exe {#gputw-mcp-exe}
 
@@ -104,3 +104,15 @@ gputw-mcp-cli [--json] <command>
 | `web renew` | URL の秘密の文字列を交換します。以前の URL はすぐに使えなくなります。 |
 
 設定手順は[ブラウザー AI](../guide/web-access)を参照してください。
+
+## Linux と macOS {#linux-and-macos}
+
+プログラムの名前は `gputw-mcp` と `gputw-mcp-cli` で、`.exe` は付きません。`gputw-mcp-cli` は `gputw-mcp` へのリンクなので、`gputw-mcp key …` も使えます。異なる点は次のとおりです。
+
+- GPUtw MCP Manager はありません。`gputw-mcp` には引数が必要で、`--keys` は使えません。
+- `key import-env` は使えません。
+- `key command` は、PowerShell ではなく POSIX シェル用のコマンドを出力します。
+- `key add`、`key rotate`、`web token` には、ターミナルまたは `--stdin` が必要です。Windows では、コンソールがない場合にウィンドウを開きます。
+- `connections` は、自分のアカウントの接続を一覧表示します。
+
+インストール方法とそのほかの説明は [Linux と macOS](../guide/linux-macos) を参照してください。

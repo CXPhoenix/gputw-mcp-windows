@@ -6,6 +6,7 @@
 
 use super::server::{Head, Response, Service};
 use crate::keys::secret::Secret;
+use crate::package::CLIENT;
 use crate::text::t;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -195,7 +196,7 @@ impl Bridge {
         let params = json!({
             "protocolVersion": VERSIONS[0],
             "capabilities": {},
-            "clientInfo": { "name": "gputw-mcp-windows", "version": env!("CARGO_PKG_VERSION") },
+            "clientInfo": { "name": CLIENT, "version": env!("CARGO_PKG_VERSION") },
         });
         let answer = self.call("initialize", params, limit)?;
         if answer["result"]["protocolVersion"].is_string() {

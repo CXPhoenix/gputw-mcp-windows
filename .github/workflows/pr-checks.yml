@@ -32,6 +32,61 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +1.91.0 clippy --locked --manifest-path tray/Cargo.toml --all-targets --features update-test -- -D warnings
 
+  linux-rust:
+    name: Linux Rust checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install 1.91.0-x86_64-unknown-linux-gnu --profile minimal --component clippy --target x86_64-unknown-linux-musl
+      - name: Install a key store and musl-gcc
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends dbus gnome-keyring musl-tools
+      - name: Run unit tests
+        run: cargo +1.91.0 test --locked --manifest-path tray/Cargo.toml
+      - name: Test the key store
+        run: >-
+          bash .github/scripts/with-key-store.sh
+          cargo +1.91.0 test --locked --manifest-path tray/Cargo.toml --lib system_vault_round_trip -- --ignored
+      - name: Run Clippy
+        run: cargo +1.91.0 clippy --locked --manifest-path tray/Cargo.toml --all-targets -- -D warnings
+      # The packages are linked with musl, which lacks some functions of glibc.
+      - name: Check the package target
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+        run: cargo +1.91.0 check --locked --manifest-path tray/Cargo.toml --target x86_64-unknown-linux-musl
+
+  macos-rust:
+    name: macOS Rust checks
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install 1.91.0-aarch64-apple-darwin --profile minimal --component clippy
+      - name: Run unit tests
+        run: cargo +1.91.0 test --locked --manifest-path tray/Cargo.toml
+      - name: Create a temporary keychain
+        run: |
+          keychain="$RUNNER_TEMP/test.keychain-db"
+          security create-keychain -p '' "$keychain"
+          security set-keychain-settings "$keychain"
+          security unlock-keychain -p '' "$keychain"
+          security list-keychains -d user -s "$keychain"
+          security default-keychain -d user -s "$keychain"
+      - name: Test the keychain
+        run: cargo +1.91.0 test --locked --manifest-path tray/Cargo.toml --lib system_vault_round_trip -- --ignored
+      - name: Run Clippy
+        run: cargo +1.91.0 clippy --locked --manifest-path tray/Cargo.toml --all-targets -- -D warnings
+
   docs-site:
     name: Documentation site build
     runs-on: ubuntu-24.04

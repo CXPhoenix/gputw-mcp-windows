@@ -4,7 +4,7 @@
 
 ## Verification
 
-<!-- List the tests you ran and their results. For changes to stdio or the notification icon, include the Windows desktop integration test result. -->
+<!-- List the tests you ran and their results. For changes to stdio or the notification icon, include the Windows desktop integration test result. For changes that Linux or macOS use, include the result of tests/test_unix.py. -->
 
 ## Checklist
 

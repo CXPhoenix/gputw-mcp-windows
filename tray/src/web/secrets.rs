@@ -1,15 +1,12 @@
-//! The two secrets of web access, both in Windows Credential Manager: the random part of the
+//! The two secrets of web access, both in the key store of the system: the random part of the
 //! URL and the token of the user's own Cloudflare tunnel.
 
 use crate::keys::name::KeyName;
 use crate::keys::secret::{zero_bytes, Secret};
 use crate::keys::vault::Vault;
+use crate::random;
 use serde_json::Value;
 use std::io;
-use std::ptr::null_mut;
-use windows_sys::Win32::Security::Cryptography::{
-    BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG,
-};
 
 const URL_SECRET: &str = "url-secret";
 const TUNNEL_TOKEN: &str = "tunnel-token";
@@ -49,17 +46,7 @@ fn is_url_secret(text: &str) -> bool {
 /// 256 random bits that fit in a URL.
 pub fn random() -> io::Result<Secret> {
     let mut bytes = [0u8; 32];
-    let status = unsafe {
-        BCryptGenRandom(
-            null_mut(),
-            bytes.as_mut_ptr(),
-            bytes.len() as u32,
-            BCRYPT_USE_SYSTEM_PREFERRED_RNG,
-        )
-    };
-    if status != 0 {
-        return Err(io::Error::other("Windows could not create a random secret"));
-    }
+    random::fill(&mut bytes)?;
     let mut text = String::with_capacity(URL_SECRET_LENGTH);
     for group in bytes.chunks(3) {
         let bits = group

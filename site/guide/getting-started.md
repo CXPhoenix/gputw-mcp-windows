@@ -2,6 +2,8 @@
 
 GPUtw MCP for Windows is a portable launcher for the official GPUtw MCP server. When an MCP client connects, the Rust launcher starts the server and gives you one notification-area icon to see its status, stop it and check for updates. The package includes the official server and the Node.js runtime it uses, so there is nothing else to install.
 
+This page is for Windows. For the other systems, see [Linux and macOS](./linux-macos).
+
 ## Install {#install}
 
 1. Download `GPUtw-MCP-windows-x64-setup.exe` from the latest release on GitHub. The **Download** menu at the top of this site links to it.

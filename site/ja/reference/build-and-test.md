@@ -1,6 +1,6 @@
 # ビルドとテスト
 
-Windows x64、Rust MSVC ツールチェーン、Windows SDK、PowerShell 7、Windows の `tar.exe` を使用します。初回ビルドには、バージョンを固定した公式配布物へのアクセスが必要です。
+Windows 用のパッケージには、Windows x64、Rust MSVC ツールチェーン、Windows SDK、PowerShell 7、Windows の `tar.exe` を使用します。初回ビルドには、バージョンを固定した公式配布物へのアクセスが必要です。
 
 ```powershell
 .\package-windows.ps1
@@ -9,6 +9,17 @@ python -m unittest discover -s tests -v
 ```
 
 ビルドすると、`gputw-mcp.exe` と `gputw-mcp-cli.exe` を含む `dist/GPUtw-MCP` と、`dist/GPUtw-MCP-windows-x64.zip` が生成されます。
+
+## Linux と macOS {#linux-and-macos}
+
+これらのパッケージは Linux または macOS でビルドします。PowerShell 7.4 以降、Rust、`tar` が必要です。Linux ではさらに `musl-gcc`（Debian と Ubuntu では `musl-tools` パッケージ）、macOS では Xcode command line tools が必要です。Rust のターゲットを最初に一度だけ追加します。たとえば `x86_64-unknown-linux-musl` の場合は次のとおりです。
+
+```sh
+rustup target add x86_64-unknown-linux-musl
+pwsh ./package-unix.ps1
+```
+
+`-Platform` を付けない限り、スクリプトは使用中のコンピューターのプラットフォーム用にビルドし、`dist/GPUtw-MCP-<platform>.tar.gz` を出力します。ほかのターゲットは `aarch64-unknown-linux-musl`、`x86_64-apple-darwin`、`aarch64-apple-darwin` です。
 
 ## インストーラー {#installer}
 
@@ -40,8 +51,8 @@ npm run build
 
 ## コントリビュート {#contributing}
 
-不具合を報告する際は、ランチャーのバージョン、配布物に含まれる `upstream.json`、Windows のバージョン、使用している MCP クライアント、再現手順を記載してください。ログを共有する前に、API キーやアカウント固有の情報を削除してください。stdio や通知領域アイコンを変更した場合は、提出前にデスクトップ統合テストを実行してください。
+不具合を報告する際は、ランチャーのバージョン、配布物に含まれる `upstream.json`、オペレーティングシステムとそのバージョン、使用している MCP クライアント、再現手順を記載してください。ログを共有する前に、API キーやアカウント固有の情報を削除してください。stdio や通知領域アイコンを変更した場合は、提出前にデスクトップ統合テストを実行してください。
 
 ## ライセンスとクレジット {#license-and-attribution}
 
-配布物の `licenses/` フォルダーには、GPUtw MCP、Node.js、同梱の依存関係に関するライセンスと著作権表記を収録しています。独自に管理している Windows ランチャー自体は [MIT ライセンス](https://github.com/CXPhoenix/gputw-mcp-windows/blob/main/LICENSE)で公開しています。
+配布物の `licenses/` フォルダーには、GPUtw MCP、Node.js、同梱の依存関係に関するライセンスと著作権表記を収録しています。独自に管理しているランチャー自体は [MIT ライセンス](https://github.com/CXPhoenix/gputw-mcp-windows/blob/main/LICENSE)で公開しています。

@@ -55,6 +55,8 @@ impl KeySource {
 }
 
 pub struct Resolution {
+    /// Why the default key is not used, although there is one.
+    pub skipped: Option<ResolveError>,
     pub source: KeySource,
     pub name: Option<KeyName>,
     pub secret: Option<Secret>,
@@ -94,6 +96,7 @@ pub fn resolve(
     if let Some(name) = flag {
         return match vault.read(name) {
             Ok(Some(secret)) => Ok(Resolution {
+                skipped: None,
                 source: KeySource::Flag,
                 name: Some(name.clone()),
                 secret: Some(secret),
@@ -111,23 +114,31 @@ pub fn resolve(
             .is_some_and(|stored| stored.expose() == secret.expose());
         if !inherited {
             return Ok(Resolution {
+                skipped: None,
                 source: KeySource::ClientEnv,
                 name: None,
                 secret: Some(secret),
             });
         }
     }
+    let mut skipped = None;
     if let Some(name) = default {
-        if let Ok(Some(secret)) = vault.read(name) {
-            return Ok(Resolution {
-                source: KeySource::Default,
-                name: Some(name.clone()),
-                secret: Some(secret),
-            });
+        match vault.read(name) {
+            Ok(Some(secret)) => {
+                return Ok(Resolution {
+                    skipped: None,
+                    source: KeySource::Default,
+                    name: Some(name.clone()),
+                    secret: Some(secret),
+                })
+            }
+            Ok(None) => skipped = Some(ResolveError::Missing(name.clone())),
+            Err(error) => skipped = Some(ResolveError::Unreadable(name.clone(), error)),
         }
     }
     let secret = legacy.read();
     Ok(Resolution {
+        skipped,
         source: if secret.is_some() {
             KeySource::Registry
         } else {

@@ -2,10 +2,16 @@
 
 use std::fmt;
 use std::time::{SystemTime, UNIX_EPOCH};
-use windows_sys::Win32::Foundation::SYSTEMTIME;
-use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetSystemTime};
+
+#[cfg(windows)]
+#[path = "clock/windows.rs"]
+mod system;
+#[cfg(unix)]
+#[path = "clock/unix.rs"]
+mod system;
 
 const SECONDS_PER_DAY: i64 = 86_400;
+#[cfg(windows)]
 const FILETIME_UNIX_EPOCH: u64 = 116_444_736_000_000_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -102,44 +108,12 @@ impl Clock for SystemClock {
     }
 
     fn today(&self) -> Date {
-        let local = local_time();
-        Date::new(
-            i32::from(local.wYear),
-            u32::from(local.wMonth),
-            u32::from(local.wDay),
-        )
-        .unwrap_or(Date::EPOCH)
+        system::today()
     }
 
     fn utc_offset(&self) -> i64 {
-        let difference = seconds(&local_time()) - seconds(&utc_time());
-        (difference + 30).div_euclid(60) * 60
+        system::utc_offset()
     }
-}
-
-fn local_time() -> SYSTEMTIME {
-    let mut time = SYSTEMTIME::default();
-    unsafe { GetLocalTime(&mut time) };
-    time
-}
-
-fn utc_time() -> SYSTEMTIME {
-    let mut time = SYSTEMTIME::default();
-    unsafe { GetSystemTime(&mut time) };
-    time
-}
-
-fn seconds(time: &SYSTEMTIME) -> i64 {
-    let days = Date::new(
-        i32::from(time.wYear),
-        u32::from(time.wMonth),
-        u32::from(time.wDay),
-    )
-    .map_or(0, Date::days_from_epoch);
-    days * SECONDS_PER_DAY
-        + i64::from(time.wHour) * 3_600
-        + i64::from(time.wMinute) * 60
-        + i64::from(time.wSecond)
 }
 
 /// `yyyy-mm-dd HH:MM` in local time.
@@ -198,6 +172,7 @@ fn civil_from_days(days: i64) -> (i64, i64, i64) {
 }
 
 /// Converts a FILETIME count of 100 ns intervals since 1601 to Unix seconds.
+#[cfg(windows)]
 pub fn filetime_to_unix(filetime: u64) -> u64 {
     filetime.saturating_sub(FILETIME_UNIX_EPOCH) / 10_000_000
 }
@@ -275,6 +250,7 @@ mod tests {
     fn local_time_formatting_applies_the_offset() {
         assert_eq!(format_local(0, 8 * 3_600), "1970-01-01 08:00");
         assert_eq!(format_local(0, -3_600), "1969-12-31 23:00");
+        #[cfg(windows)]
         assert_eq!(filetime_to_unix(FILETIME_UNIX_EPOCH + 10_000_000), 1);
     }
 }

@@ -1,7 +1,7 @@
 //! `skill …`: install and update the GPUtw Skill in project folders.
 
 use super::keys::extra_argument;
-use super::{parse, Context, Exit, Failure, Parsed, Report};
+use super::{parse, usage, Context, Exit, Failure, Parsed, Report};
 use crate::skill::bundle::Bundle;
 use crate::skill::engine::{
     CopyReport, CopyResult, ProjectReport, ProjectStatus, SkillError, SkillService,
@@ -15,7 +15,7 @@ use std::path::{self, Path, PathBuf};
 
 pub fn run(args: &[String], cx: &mut Context) -> Result<Report, Failure> {
     let Some((command, rest)) = args.split_first() else {
-        return Err(Failure::usage(t().cli_usage));
+        return Err(Failure::usage(usage()));
     };
     match command.as_str() {
         "install" => install(rest, cx),
@@ -25,7 +25,7 @@ pub fn run(args: &[String], cx: &mut Context) -> Result<Report, Failure> {
         "pin" => pin(rest, cx, true),
         "unpin" => pin(rest, cx, false),
         "list" => list(rest, cx),
-        _ => Err(Failure::usage(t().cli_usage)),
+        _ => Err(Failure::usage(usage())),
     }
 }
 

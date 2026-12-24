@@ -1,7 +1,7 @@
 //! `key …` and `connections`.
 
-use super::{parse, Context, Exit, Failure, Parsed, Report};
-use crate::clock::{filetime_to_unix, format_local, Date};
+use super::{parse, usage, Context, Exit, Failure, Parsed, Report};
+use crate::clock::{format_local, Date};
 use crate::connections;
 use crate::keys::manager::{KeyError, NewKey, DAILY_PROBE_AGE};
 use crate::keys::name::KeyName;
@@ -18,7 +18,7 @@ const IMPORTED_NAME: &str = "imported";
 
 pub fn run(args: &[String], cx: &mut Context) -> Result<Report, Failure> {
     let Some((command, rest)) = args.split_first() else {
-        return Err(Failure::usage(t().cli_usage));
+        return Err(Failure::usage(usage()));
     };
     match command.as_str() {
         "list" => list(rest, cx),
@@ -32,7 +32,7 @@ pub fn run(args: &[String], cx: &mut Context) -> Result<Report, Failure> {
         "command" => command_line(rest, cx),
         "resolve" => resolve_key(rest, cx),
         "import-env" => import_env(rest, cx),
-        _ => Err(Failure::usage(t().cli_usage)),
+        _ => Err(Failure::usage(usage())),
     }
 }
 
@@ -281,7 +281,7 @@ fn default_key(args: &[String], cx: &mut Context) -> Result<Report, Failure> {
             ))
         }
         ([_, extra, ..], _) => Err(extra_argument(extra)),
-        ([_], true) => Err(Failure::usage(text.cli_usage)),
+        ([_], true) => Err(Failure::usage(usage())),
     }
 }
 
@@ -302,7 +302,7 @@ fn check(args: &[String], cx: &mut Context) -> Result<Report, Failure> {
             .map_err(Failure::io)?
             .ok_or_else(|| Failure::usage(text.cli_needs_default))?],
         ([_, extra, ..], _) => return Err(extra_argument(extra)),
-        ([_], true) => return Err(Failure::usage(text.cli_usage)),
+        ([_], true) => return Err(Failure::usage(usage())),
     };
     let mut exit = Exit::Success;
     let mut results = Vec::new();
@@ -338,7 +338,7 @@ fn expires(args: &[String], cx: &mut Context) -> Result<Report, Failure> {
     let (name, date) = match parsed.positional.as_slice() {
         [name, date] => (key_name(name)?, parse_expiry(date)?),
         [_, _, extra, ..] => return Err(extra_argument(extra)),
-        _ => return Err(Failure::usage(t().cli_usage)),
+        _ => return Err(Failure::usage(usage())),
     };
     cx.manager().set_expiry(&name, date).map_err(Failure::key)?;
     let text = t();
@@ -475,7 +475,7 @@ pub fn connections(args: &[String], cx: &mut Context) -> Result<Report, Failure>
                 "client": connection.client,
                 "key": connection.key.as_ref().map(KeyName::as_str),
                 "source": connection.source.as_str(),
-                "startedAt": filetime_to_unix(connection.created),
+                "startedAt": connection.started_at(),
             })
         })
         .collect();
@@ -493,7 +493,7 @@ pub fn connections(args: &[String], cx: &mut Context) -> Result<Report, Failure>
                 client,
                 connection.key.as_ref().map_or("", KeyName::as_str),
                 connection.source.label(text),
-                format_local(filetime_to_unix(connection.created), offset),
+                format_local(connection.started_at(), offset),
             )
         })
         .collect();
@@ -841,7 +841,11 @@ mod tests {
         harness.add("school", "gputw_live_aaaa1111", &["--default"]);
         harness.connections = vec![Connection {
             pid: 42,
-            created: 116_444_736_000_000_000 + 10_000_000,
+            created: if cfg!(windows) {
+                116_444_736_000_000_000 + 10_000_000
+            } else {
+                1
+            },
             client: "codex.exe".into(),
             key: KeyName::parse("school"),
             source: KeySource::Flag,

@@ -33,6 +33,8 @@ The list shows each project folder with its AI tools, Skill version and status. 
 
 Use `--agent claude,codex,gemini` to choose the tools; all three are the default.
 
+On Linux and macOS, run the same commands with [`gputw-mcp-cli` in a terminal](./linux-macos#install-the-skill).
+
 ## Where the Skill goes {#where-the-skill-goes}
 
 | AI tool | Location in the project |

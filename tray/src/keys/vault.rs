@@ -1,19 +1,24 @@
-//! Named keys in Windows Credential Manager, one generic credential each.
+//! Named keys in the key store of the system, one entry each: Windows Credential Manager, the
+//! macOS Keychain, or the Secret Service of a Linux desktop.
 
 use crate::instance;
 use crate::keys::name::KeyName;
-use crate::keys::secret::{zero_bytes, zero_wide, Secret};
-use crate::win::{from_wide_ptr, wide};
+use crate::keys::secret::Secret;
 use std::io;
-use std::ptr::null_mut;
-use std::slice;
-use windows_sys::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_NOT_FOUND, ERROR_NO_SUCH_LOGON_SESSION,
-};
-use windows_sys::Win32::Security::Credentials::{
-    CredDeleteW, CredEnumerateW, CredFree, CredReadW, CredWriteW, CREDENTIALW,
-    CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
-};
+
+#[cfg(target_os = "linux")]
+#[path = "vault/linux.rs"]
+mod system;
+#[cfg(target_os = "macos")]
+#[path = "vault/macos.rs"]
+mod system;
+#[cfg(windows)]
+#[path = "vault/windows.rs"]
+mod system;
+
+pub use system::is_unavailable;
+#[cfg(test)]
+pub use system::unavailable;
 
 pub trait Vault {
     fn read(&self, name: &KeyName) -> io::Result<Option<Secret>>;
@@ -37,23 +42,11 @@ fn web_prefix(instance: Option<&str>) -> String {
     }
 }
 
-/// Credential Manager refuses service logons and some sandboxes with these errors.
-pub fn is_unavailable(error: &io::Error) -> bool {
-    matches!(
-        error.raw_os_error(),
-        Some(code) if code == ERROR_NO_SUCH_LOGON_SESSION as i32 || code == ERROR_ACCESS_DENIED as i32
-    )
-}
-
-fn not_found(error: &io::Error) -> bool {
-    error.raw_os_error() == Some(ERROR_NOT_FOUND as i32)
-}
-
-pub struct CredentialVault {
+pub struct SystemVault {
     prefix: String,
 }
 
-impl CredentialVault {
+impl SystemVault {
     pub fn for_instance(instance: Option<&str>) -> Self {
         Self {
             prefix: target_prefix(instance),
@@ -76,141 +69,8 @@ impl CredentialVault {
     }
 }
 
-/// A credential returned by CredReadW. Drop zeroes the blob before freeing it.
-struct Credential(*mut CREDENTIALW);
-
-impl Credential {
-    fn blob(&self) -> &[u8] {
-        let credential = unsafe { &*self.0 };
-        if credential.CredentialBlob.is_null() {
-            return &[];
-        }
-        unsafe {
-            slice::from_raw_parts(
-                credential.CredentialBlob,
-                credential.CredentialBlobSize as usize,
-            )
-        }
-    }
-}
-
-impl Drop for Credential {
-    fn drop(&mut self) {
-        unsafe {
-            zero_blob(&*self.0);
-            CredFree(self.0.cast_const().cast());
-        }
-    }
-}
-
-fn zero_blob(credential: &CREDENTIALW) {
-    if !credential.CredentialBlob.is_null() {
-        zero_bytes(unsafe {
-            slice::from_raw_parts_mut(
-                credential.CredentialBlob,
-                credential.CredentialBlobSize as usize,
-            )
-        });
-    }
-}
-
-fn invalid_blob() -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, "Stored key is not UTF-16 text")
-}
-
-impl Vault for CredentialVault {
-    fn read(&self, name: &KeyName) -> io::Result<Option<Secret>> {
-        let target = wide(&self.target(name));
-        let mut raw: *mut CREDENTIALW = null_mut();
-        if unsafe { CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut raw) } == 0 {
-            let error = io::Error::last_os_error();
-            return if not_found(&error) {
-                Ok(None)
-            } else {
-                Err(error)
-            };
-        }
-        let credential = Credential(raw);
-        let blob = credential.blob();
-        if blob.is_empty() || !blob.len().is_multiple_of(2) {
-            return Err(invalid_blob());
-        }
-        let mut units: Vec<u16> = blob
-            .chunks_exact(2)
-            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
-            .collect();
-        let text = String::from_utf16(&units);
-        zero_wide(&mut units);
-        Ok(Secret::new(text.map_err(|_| invalid_blob())?))
-    }
-
-    fn write(&self, name: &KeyName, secret: &Secret) -> io::Result<()> {
-        let mut target = wide(&self.target(name));
-        let mut user = wide(name.as_str());
-        let mut comment = wide("GPUtw MCP");
-        let mut blob: Vec<u8> = secret
-            .expose()
-            .encode_utf16()
-            .flat_map(u16::to_le_bytes)
-            .collect();
-        let credential = CREDENTIALW {
-            Type: CRED_TYPE_GENERIC,
-            TargetName: target.as_mut_ptr(),
-            Comment: comment.as_mut_ptr(),
-            CredentialBlobSize: blob.len() as u32,
-            CredentialBlob: blob.as_mut_ptr(),
-            Persist: CRED_PERSIST_LOCAL_MACHINE,
-            UserName: user.as_mut_ptr(),
-            ..Default::default()
-        };
-        let written = unsafe { CredWriteW(&credential, 0) } != 0;
-        let error = io::Error::last_os_error();
-        zero_bytes(&mut blob);
-        if written {
-            Ok(())
-        } else {
-            Err(error)
-        }
-    }
-
-    fn delete(&self, name: &KeyName) -> io::Result<bool> {
-        let target = wide(&self.target(name));
-        if unsafe { CredDeleteW(target.as_ptr(), CRED_TYPE_GENERIC, 0) } != 0 {
-            return Ok(true);
-        }
-        let error = io::Error::last_os_error();
-        if not_found(&error) {
-            Ok(false)
-        } else {
-            Err(error)
-        }
-    }
-
-    fn names(&self) -> io::Result<Vec<KeyName>> {
-        let filter = wide(&format!("{}*", self.prefix));
-        let mut count = 0;
-        let mut list: *mut *mut CREDENTIALW = null_mut();
-        if unsafe { CredEnumerateW(filter.as_ptr(), 0, &mut count, &mut list) } == 0 {
-            let error = io::Error::last_os_error();
-            return if not_found(&error) {
-                Ok(Vec::new())
-            } else {
-                Err(error)
-            };
-        }
-        let mut names = Vec::new();
-        for index in 0..count as usize {
-            let credential = unsafe { &**list.add(index) };
-            zero_blob(credential);
-            let target = unsafe { from_wide_ptr(credential.TargetName) };
-            if let Some(name) = target.strip_prefix(&self.prefix).and_then(KeyName::parse) {
-                names.push(name);
-            }
-        }
-        unsafe { CredFree(list.cast_const().cast()) };
-        names.sort();
-        Ok(names)
-    }
+fn invalid_secret() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "Stored key is not text")
 }
 
 #[cfg(test)]
@@ -237,9 +97,7 @@ impl MemoryVault {
 
     fn check(&self) -> io::Result<()> {
         if self.unavailable.get() {
-            return Err(io::Error::from_raw_os_error(
-                ERROR_NO_SUCH_LOGON_SESSION as i32,
-            ));
+            return Err(unavailable());
         }
         Ok(())
     }
@@ -250,7 +108,7 @@ impl Vault for MemoryVault {
     fn read(&self, name: &KeyName) -> io::Result<Option<Secret>> {
         self.check()?;
         if self.unreadable.borrow().contains(name) {
-            return Err(invalid_blob());
+            return Err(invalid_secret());
         }
         Ok(self.keys.borrow().get(name).cloned().and_then(Secret::new))
     }
@@ -282,11 +140,11 @@ mod tests {
     fn targets_carry_the_test_group() {
         let name = KeyName::parse("school").unwrap();
         assert_eq!(
-            CredentialVault::for_instance(None).target(&name),
+            SystemVault::for_instance(None).target(&name),
             "GPUtw MCP/key/school"
         );
         assert_eq!(
-            CredentialVault::for_instance(Some("test-1")).target(&name),
+            SystemVault::for_instance(Some("test-1")).target(&name),
             "GPUtw MCP.test-1/key/school"
         );
         assert_eq!(web_prefix(None), "GPUtw MCP/web/");
@@ -294,16 +152,15 @@ mod tests {
     }
 
     #[test]
-    fn sandbox_errors_count_as_unavailable() {
-        assert!(is_unavailable(&io::Error::from_raw_os_error(1312)));
-        assert!(is_unavailable(&io::Error::from_raw_os_error(5)));
-        assert!(!is_unavailable(&io::Error::from_raw_os_error(1168)));
+    fn an_unavailable_store_is_told_from_other_errors() {
+        assert!(is_unavailable(&unavailable()));
+        assert!(!is_unavailable(&invalid_secret()));
     }
 
     #[test]
-    #[ignore = "uses the real Windows Credential Manager"]
-    fn credential_vault_round_trip() {
-        let vault = CredentialVault::for_instance(Some(&format!("unit-{}", std::process::id())));
+    #[ignore = "uses the real key store"]
+    fn system_vault_round_trip() {
+        let vault = SystemVault::for_instance(Some(&format!("unit-{}", std::process::id())));
         let name = KeyName::parse("roundtrip").unwrap();
         let secret = Secret::from_input("gputw_live_unit_test_value_1234").unwrap();
         vault.write(&name, &secret).unwrap();
@@ -311,7 +168,7 @@ mod tests {
             vault.read(&name).unwrap().unwrap().expose(),
             secret.expose()
         );
-        assert_eq!(vault.names().unwrap(), slice::from_ref(&name));
+        assert_eq!(vault.names().unwrap(), std::slice::from_ref(&name));
         assert!(vault.delete(&name).unwrap());
         assert!(vault.read(&name).unwrap().is_none());
         assert!(!vault.delete(&name).unwrap());

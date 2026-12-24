@@ -1,3 +1,4 @@
+use crate::data::DataDir;
 use crate::http;
 use serde_json::{json, Value};
 use std::env;
@@ -307,11 +308,7 @@ fn cache_path() -> Option<PathBuf> {
     if !automatic_checks_enabled() {
         return None;
     }
-    env::var_os("LOCALAPPDATA")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .map(|path| path.join("GPUtw-MCP").join("upstream-updates.json"))
+    Some(DataDir::user().ok()?.root().join("upstream-updates.json"))
 }
 
 pub fn automatic_checks_enabled() -> bool {

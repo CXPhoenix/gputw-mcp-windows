@@ -1,6 +1,6 @@
 # Getting help
 
-GPUtw MCP for Windows is an unofficial launcher, not made, endorsed or supported by GPUtw. Choose where to ask by what the problem is about:
+GPUtw MCP for Windows, Linux and macOS is an unofficial launcher, not made, endorsed or supported by GPUtw. Choose where to ask by what the problem is about:
 
 | Problem | Where to go |
 | --- | --- |

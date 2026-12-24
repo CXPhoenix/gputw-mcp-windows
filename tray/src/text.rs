@@ -1,6 +1,12 @@
 //! Every user-facing string, in Traditional Chinese and English.
 
 use crate::lang::{self, Lang};
+use crate::package::by_system;
+
+/// Texts that name something only Windows has get another wording for the other systems.
+const fn or_unix(windows: &'static str, unix: &'static str) -> &'static str {
+    by_system(windows, unix, unix)
+}
 
 macro_rules! texts {
     ($($field:ident: $zh:expr, $en:expr;)*) => {
@@ -47,10 +53,10 @@ texts! {
     update_newer: "{label} {version}，上游 {latest}", "{label} {version}, upstream {latest}";
     update_app_newer: "{label} {version}，最新發行版本 {latest}", "{label} {version}, latest release {latest}";
     update_unknown: "{label} {version}，無法查詢", "{label} {version}, could not check";
-    secret_argument: "金鑰不能放在命令列參數。請改用 gputw-mcp-cli key add <名稱>，或在「GPUtw MCP 管理」新增金鑰。", "Do not pass an API key as a command-line argument. Use gputw-mcp-cli key add <name>, or add the key in GPUtw MCP Manager.";
+    secret_argument: or_unix("金鑰不能放在命令列參數。請改用 gputw-mcp-cli key add <名稱>，或在「GPUtw MCP 管理」新增金鑰。", "金鑰不能放在命令列參數。請改用 gputw-mcp-cli key add <名稱>。"), or_unix("Do not pass an API key as a command-line argument. Use gputw-mcp-cli key add <name>, or add the key in GPUtw MCP Manager.", "Do not pass an API key as a command-line argument. Use gputw-mcp-cli key add <name>.");
     use_cli: "金鑰與 Skill 指令請改用同一個資料夾裡的 gputw-mcp-cli.exe，例如：\ngputw-mcp-cli key list", "Run key and skill commands with gputw-mcp-cli.exe from the same folder, for example:\ngputw-mcp-cli key list";
-    cli_no_stdio: "gputw-mcp-cli.exe 不提供 MCP 連線。請在 MCP 用戶端把命令設為 gputw-mcp.exe，參數為 --stdio。", "gputw-mcp-cli.exe does not serve MCP. Set the MCP client command to gputw-mcp.exe with the --stdio argument.";
-    gui_usage: "用法：gputw-mcp.exe --stdio [--key <名稱>] | --keys | --version | --check-updates", "Usage: gputw-mcp.exe --stdio [--key <name>] | --keys | --version | --check-updates";
+    cli_no_stdio: or_unix("gputw-mcp-cli.exe 不提供 MCP 連線。請在 MCP 用戶端把命令設為 gputw-mcp.exe，參數為 --stdio。", "gputw-mcp-cli 不提供 MCP 連線。請在 MCP 用戶端把命令設為 gputw-mcp，參數為 --stdio。"), or_unix("gputw-mcp-cli.exe does not serve MCP. Set the MCP client command to gputw-mcp.exe with the --stdio argument.", "gputw-mcp-cli does not serve MCP. Set the MCP client command to gputw-mcp with the --stdio argument.");
+    gui_usage: or_unix("用法：gputw-mcp.exe --stdio [--key <名稱>] | --keys | --version | --check-updates", "用法：gputw-mcp --stdio [--key <名稱>] | --web | --version | --check-updates\n管理金鑰、Skill 與瀏覽器存取：gputw-mcp-cli"), or_unix("Usage: gputw-mcp.exe --stdio [--key <name>] | --keys | --version | --check-updates", "Usage: gputw-mcp --stdio [--key <name>] | --web | --version | --check-updates\nTo manage keys, the Skill and web access: gputw-mcp-cli");
     cli_usage: "用法：gputw-mcp-cli [--json] <指令>\n\n  key list [--check]\n  key add <名稱> [--expires <yyyy-mm-dd>|never] [--default] [--stdin] [--no-check]\n  key rotate <名稱> [--expires <yyyy-mm-dd>|never] [--default] [--stdin] [--no-check]\n  key rename <舊名稱> <新名稱>\n  key remove <名稱> [--yes]\n  key default [<名稱>|--clear]\n  key check [<名稱>|--all]\n  key expires <名稱> <yyyy-mm-dd>|never\n  key command [<名稱>] [--client codex|claude|agy|json]\n  key resolve [--key <名稱>]\n  key import-env [--name <名稱>] [--remove-env] [--no-check]\n  skill install <專案資料夾> [--agent claude,codex,gemini]\n  skill update <專案資料夾> [--force <檔案>]… [--force-all] [--downgrade]\n  skill update --all [--force-all]\n  skill status [<專案資料夾>]\n  skill diff <專案資料夾> [<檔案>]\n  skill pin <專案資料夾>\n  skill unpin <專案資料夾>\n  skill list\n  connections\n  web status|start|stop|url|renew|download\n  web set [--mode temporary|fixed|local] [--key <名稱>|--default-key] [--hostname <hostname>] [--protocol auto|quic|http2] [--port <port>]\n  web token [--stdin|--clear]\n  --version", "Usage: gputw-mcp-cli [--json] <command>\n\n  key list [--check]\n  key add <name> [--expires <yyyy-mm-dd>|never] [--default] [--stdin] [--no-check]\n  key rotate <name> [--expires <yyyy-mm-dd>|never] [--default] [--stdin] [--no-check]\n  key rename <old-name> <new-name>\n  key remove <name> [--yes]\n  key default [<name>|--clear]\n  key check [<name>|--all]\n  key expires <name> <yyyy-mm-dd>|never\n  key command [<name>] [--client codex|claude|agy|json]\n  key resolve [--key <name>]\n  key import-env [--name <name>] [--remove-env] [--no-check]\n  skill install <project-folder> [--agent claude,codex,gemini]\n  skill update <project-folder> [--force <file>]… [--force-all] [--downgrade]\n  skill update --all [--force-all]\n  skill status [<project-folder>]\n  skill diff <project-folder> [<file>]\n  skill pin <project-folder>\n  skill unpin <project-folder>\n  skill list\n  connections\n  web status|start|stop|url|renew|download\n  web set [--mode temporary|fixed|local] [--key <name>|--default-key] [--hostname <hostname>] [--protocol auto|quic|http2] [--port <port>]\n  web token [--stdin|--clear]\n  --version";
     status_unchecked: "未檢查", "Not checked";
     status_valid: "有效", "Valid";
@@ -60,15 +66,15 @@ texts! {
     status_expiring: "{days} 天後到期", "Expires in {days} days";
     status_expires_today: "今天到期", "Expires today";
     key_not_found: "找不到金鑰「{name}」。", "Key “{name}” was not found.";
-    key_exists: "已經有名為「{name}」的金鑰。要換成新的金鑰，請用「更換金鑰」或 key rotate。", "A key named “{name}” already exists. Use Replace key or key rotate to change it.";
-    vault_unavailable: "無法使用 Windows 認證管理員。若在 AI 工具的沙箱中執行，請改在一般終端機或管理視窗操作。", "Windows Credential Manager is unavailable. If you are inside an AI tool's sandbox, use a regular terminal or the manager window instead.";
+    key_exists: or_unix("已經有名為「{name}」的金鑰。要換成新的金鑰，請用「更換金鑰」或 key rotate。", "已經有名為「{name}」的金鑰。要換成新的金鑰，請用 gputw-mcp-cli key rotate {name}。"), or_unix("A key named “{name}” already exists. Use Replace key or key rotate to change it.", "A key named “{name}” already exists. Use gputw-mcp-cli key rotate {name} to change it.");
+    vault_unavailable: by_system("無法使用 Windows 認證管理員。若在 AI 工具的沙箱中執行，請改在一般終端機或管理視窗操作。", "無法使用 macOS 鑰匙圈：它已鎖定、沒有取得許可，或這個環境不能詢問你。請在一般終端機操作，或在 MCP 用戶端設定 GPUTW_API_KEY。", "無法使用金鑰儲存服務（Secret Service，例如 GNOME 鑰匙圈或 KWallet）：這個環境沒有這項服務，或它尚未解鎖。請在桌面環境操作，或在 MCP 用戶端設定 GPUTW_API_KEY。"), by_system("Windows Credential Manager is unavailable. If you are inside an AI tool's sandbox, use a regular terminal or the manager window instead.", "The macOS Keychain is unavailable: it is locked, permission was denied, or you cannot be asked here. Use a regular terminal, or set GPUTW_API_KEY in the MCP client.", "The Secret Service (such as GNOME Keyring or KWallet) is unavailable: there is none here, or it is locked. Use a desktop session, or set GPUTW_API_KEY in the MCP client.");
     source_flag: "--key 參數", "--key argument";
     source_client_env: "用戶端的 GPUTW_API_KEY", "GPUTW_API_KEY from the client";
     source_default: "預設金鑰", "Default key";
     source_registry: "使用者環境變數 GPUTW_API_KEY", "GPUTW_API_KEY user variable";
     source_none: "無（只能查詢公開目錄）", "None (public catalog only)";
     key_missing_refuse: "找不到具名金鑰「{name}」，連線沒有啟動。請執行 gputw-mcp-cli key add {name} 新增這支金鑰，再重新連線。若 MCP 用戶端在沙箱中以另一個帳號啟動本程式，它看不到你的金鑰，請改在用戶端設定 GPUTW_API_KEY。", "Named key “{name}” was not found, so the connection did not start. Run gputw-mcp-cli key add {name} to add it, then reconnect. If the MCP client starts this program in a sandbox under another account, it cannot see your keys; set GPUTW_API_KEY in the client instead.";
-    key_unreadable_refuse: "無法從 Windows 認證管理員讀取金鑰「{name}」（{error}），連線沒有啟動。若 MCP 用戶端在沙箱中啟動本程式，請改在用戶端設定 GPUTW_API_KEY。", "Could not read key “{name}” from Windows Credential Manager ({error}), so the connection did not start. If the MCP client starts this program in a sandbox, set GPUTW_API_KEY in the client instead.";
+    key_unreadable_refuse: by_system("無法從 Windows 認證管理員讀取金鑰「{name}」（{error}），連線沒有啟動。若 MCP 用戶端在沙箱中啟動本程式，請改在用戶端設定 GPUTW_API_KEY。", "無法從 macOS 鑰匙圈讀取金鑰「{name}」（{error}），連線沒有啟動。請允許 gputw-mcp 讀取它，或在用戶端設定 GPUTW_API_KEY。", "無法從金鑰儲存服務（Secret Service）讀取金鑰「{name}」（{error}），連線沒有啟動。若這個環境沒有這項服務，請在用戶端設定 GPUTW_API_KEY。"), by_system("Could not read key “{name}” from Windows Credential Manager ({error}), so the connection did not start. If the MCP client starts this program in a sandbox, set GPUTW_API_KEY in the client instead.", "Could not read key “{name}” from the macOS Keychain ({error}), so the connection did not start. Allow gputw-mcp to read it, or set GPUTW_API_KEY in the client.", "Could not read key “{name}” from the Secret Service ({error}), so the connection did not start. If there is none here, set GPUTW_API_KEY in the client.");
     menu_manage: "管理…", "Manage…";
     tray_key_named: "金鑰：{name}", "Key: {name}";
     tray_key_named_state: "金鑰：{name}（{state}）", "Key: {name} ({state})";
@@ -77,14 +83,15 @@ texts! {
     tray_key_none: "金鑰：未設定（只能查詢公開目錄）", "Key: none (public catalog only)";
     invalid_key_name: "金鑰名稱只能用小寫英文字母、數字、底線和連字號，以字母或數字開頭，最多 32 個字元。", "Key names use lowercase letters, digits, underscores and hyphens, start with a letter or digit, and have at most 32 characters.";
     notice_key_missing_title: "找不到金鑰「{name}」", "Key “{name}” not found";
-    notice_key_missing_body: "MCP 連線沒有啟動。請執行 gputw-mcp-cli key add {name}，或在 GPUtw MCP 管理新增這支金鑰。", "The MCP connection did not start. Run gputw-mcp-cli key add {name}, or add the key in GPUtw MCP Manager.";
-    notice_key_unreadable_body: "無法讀取這支金鑰，MCP 連線沒有啟動。請在 GPUtw MCP 管理檢查金鑰「{name}」，必要時用「更換金鑰」重新輸入。", "The key could not be read, so the MCP connection did not start. Check key “{name}” in GPUtw MCP Manager, and use Replace key to enter it again if needed.";
+    notice_key_missing_body: or_unix("MCP 連線沒有啟動。請執行 gputw-mcp-cli key add {name}，或在 GPUtw MCP 管理新增這支金鑰。", "MCP 連線沒有啟動。請執行 gputw-mcp-cli key add {name}。"), or_unix("The MCP connection did not start. Run gputw-mcp-cli key add {name}, or add the key in GPUtw MCP Manager.", "The MCP connection did not start. Run gputw-mcp-cli key add {name}.");
+    notice_key_unreadable_body: or_unix("無法讀取這支金鑰，MCP 連線沒有啟動。請在 GPUtw MCP 管理檢查金鑰「{name}」，必要時用「更換金鑰」重新輸入。", "無法讀取這支金鑰，MCP 連線沒有啟動。必要時執行 gputw-mcp-cli key rotate {name} 重新輸入。"), or_unix("The key could not be read, so the MCP connection did not start. Check key “{name}” in GPUtw MCP Manager, and use Replace key to enter it again if needed.", "The key could not be read, so the MCP connection did not start. If needed, run gputw-mcp-cli key rotate {name} to enter it again.");
+    notice_default_key_skipped: "這是預設金鑰，所以這次連線沒有使用金鑰，帳號工具無法使用。", "It is the default key, so this connection uses no key, and account tools will not work.";
     notice_vault_title: "無法讀取金鑰「{name}」", "Cannot read key “{name}”";
-    notice_vault_body: "這個環境無法使用 Windows 認證管理員，例如 AI 工具的沙箱。請在 MCP 用戶端設定 GPUTW_API_KEY。", "Windows Credential Manager is unavailable here, for example inside an AI tool's sandbox. Set GPUTW_API_KEY in the MCP client.";
+    notice_vault_body: by_system("這個環境無法使用 Windows 認證管理員，例如 AI 工具的沙箱。請在 MCP 用戶端設定 GPUTW_API_KEY。", "這個環境無法使用 macOS 鑰匙圈，或沒有取得許可。請在 MCP 用戶端設定 GPUTW_API_KEY。", "這個環境沒有可用的金鑰儲存服務（Secret Service），或它尚未解鎖。請在 MCP 用戶端設定 GPUTW_API_KEY。"), by_system("Windows Credential Manager is unavailable here, for example inside an AI tool's sandbox. Set GPUTW_API_KEY in the MCP client.", "The macOS Keychain is unavailable here, or permission was denied. Set GPUTW_API_KEY in the MCP client.", "There is no usable Secret Service here, or it is locked. Set GPUTW_API_KEY in the MCP client.");
     notice_key_rejected_title: "金鑰「{name}」無效", "Key “{name}” was rejected";
-    notice_key_rejected_body: "GPUtw 拒絕了這支金鑰，可能已過期、被撤銷或平台暫時異常。連線仍會啟動，但帳號工具無法使用。請在 GPUtw MCP 管理更換金鑰。", "GPUtw rejected this key. It may have expired or been revoked, or the platform may be failing. The connection still starts, but account tools will not work. Replace the key in GPUtw MCP Manager.";
+    notice_key_rejected_body: or_unix("GPUtw 拒絕了這支金鑰，可能已過期、被撤銷或平台暫時異常。連線仍會啟動，但帳號工具無法使用。請在 GPUtw MCP 管理更換金鑰。", "GPUtw 拒絕了這支金鑰，可能已過期、被撤銷或平台暫時異常。連線仍會啟動，但帳號工具無法使用。請用 gputw-mcp-cli key rotate 更換金鑰。"), or_unix("GPUtw rejected this key. It may have expired or been revoked, or the platform may be failing. The connection still starts, but account tools will not work. Replace the key in GPUtw MCP Manager.", "GPUtw rejected this key. It may have expired or been revoked, or the platform may be failing. The connection still starts, but account tools will not work. Replace the key with gputw-mcp-cli key rotate.");
     notice_key_expired_title: "金鑰「{name}」已過到期日", "Key “{name}” is past its expiry date";
-    notice_key_expired_body: "到期日為 {date}。請在 GPUtw MCP 管理更換金鑰。", "Its expiry date was {date}. Replace the key in GPUtw MCP Manager.";
+    notice_key_expired_body: or_unix("到期日為 {date}。請在 GPUtw MCP 管理更換金鑰。", "到期日為 {date}。請用 gputw-mcp-cli key rotate 更換金鑰。"), or_unix("Its expiry date was {date}. Replace the key in GPUtw MCP Manager.", "Its expiry date was {date}. Replace the key with gputw-mcp-cli key rotate.");
     notice_key_expiring_title: "金鑰「{name}」即將到期", "Key “{name}” expires soon";
     notice_key_expiring_body: "到期日為 {date}（{days} 天後）。請及早在 GPUtw 建立新金鑰並更換。", "Its expiry date is {date} (in {days} days). Create a new key on GPUtw and replace it in time.";
     notice_key_today_title: "金鑰「{name}」今天到期", "Key “{name}” expires today";
@@ -100,6 +107,7 @@ texts! {
     cli_list_header: "名稱 | 預設 | 到期日 | 狀態 | 金鑰結尾 | 使用中", "Name | Default | Expiry date | Status | Key ending | In use";
     cli_default_mark: "預設", "default";
     never_expires: "不會到期", "Never";
+    cli_needs_terminal: "這裡沒有終端機可以輸入。請在終端機執行，或用 --stdin 傳入。", "There is no terminal to ask on. Run this in a terminal, or pass the value with --stdin.";
     cli_key_added: "已新增金鑰「{name}」（結尾 {tail}）。", "Added key “{name}” (ending {tail}).";
     cli_key_rotated: "已更換金鑰「{name}」（結尾 {tail}）。到期日與檢測紀錄已重設。", "Replaced key “{name}” (ending {tail}). Its expiry date and check history were reset.";
     cli_key_rejected_not_saved: "GPUtw 拒絕了這支金鑰，所以沒有儲存。請確認貼上的是正確的金鑰；若仍要儲存，請加上 --no-check。", "GPUtw rejected this key, so it was not saved. Check that you pasted the right key, or add --no-check to save it anyway.";
@@ -131,10 +139,10 @@ texts! {
     cli_needs_default: "尚未設定預設金鑰，請指定金鑰名稱或 --all。", "No default key is set; give a key name or --all.";
     cli_expiry_set: "金鑰「{name}」的到期日：{date}", "Expiry date for “{name}”: {date}";
     cli_unknown_client: "不支援的用戶端：{client}。請用 codex、claude、agy 或 json。", "Unsupported client: {client}. Use codex, claude, agy or json.";
-    cli_launcher_in_temp: "gputw-mcp.exe 位在暫存資料夾。請先把整個 GPUtw-MCP 資料夾解壓縮到固定位置，再登錄到 AI 工具。", "gputw-mcp.exe is in a temporary folder. Extract the whole GPUtw-MCP folder to a permanent location before registering it with an AI tool.";
+    cli_launcher_in_temp: or_unix("gputw-mcp.exe 位在暫存資料夾。請先把整個 GPUtw-MCP 資料夾解壓縮到固定位置，再登錄到 AI 工具。", "gputw-mcp 位在暫存資料夾。請先把整個 GPUtw-MCP 資料夾移到固定位置，再登錄到 AI 工具。"), or_unix("gputw-mcp.exe is in a temporary folder. Extract the whole GPUtw-MCP folder to a permanent location before registering it with an AI tool.", "gputw-mcp is in a temporary folder. Move the whole GPUtw-MCP folder to a permanent location before registering it with an AI tool.");
     cli_resolve_named: "--stdio 現在會使用具名金鑰「{name}」（{source}）。", "--stdio would use named key “{name}” ({source}).";
     cli_resolve_unnamed: "--stdio 現在會使用：{source}。", "--stdio would use: {source}.";
-    cli_no_legacy_key: "使用者環境變數中沒有 GPUTW_API_KEY。", "There is no GPUTW_API_KEY user environment variable.";
+    cli_no_legacy_key: or_unix("使用者環境變數中沒有 GPUTW_API_KEY。", "這個指令只在 Windows 上有作用。請改用 gputw-mcp-cli key add <名稱>。"), or_unix("There is no GPUTW_API_KEY user environment variable.", "This command only works on Windows. Use gputw-mcp-cli key add <name> instead.");
     cli_imported: "已把 GPUTW_API_KEY 匯入為具名金鑰「{name}」。", "Imported GPUTW_API_KEY as named key “{name}”.";
     cli_imported_default: "它也成為預設金鑰。", "It is now also the default key.";
     cli_env_removed: "已刪除使用者環境變數 GPUTW_API_KEY。已開啟的程式可能仍保有舊值，重新開啟後生效。", "Deleted the GPUTW_API_KEY user environment variable. Programs that are already open may keep the old value until restarted.";
@@ -281,9 +289,9 @@ Start now?";
     web_copied: "已複製完整網址。請把它當成密碼保管。", "Copied the whole URL. Treat it like a password.";
     web_port_invalid: "本機 port 必須是 1024 到 65535 的數字。", "The local port must be a number from 1024 to 65535.";
     web_hostname_invalid: "請輸入 Tunnel 的 public hostname，例如 mcp.example.com。", "Enter the public hostname of your tunnel, for example mcp.example.com.";
-    web_stop_failed: "無法停止瀏覽器存取。請從通知區域圖示選「關閉 GPUtw MCP」。", "Could not stop web access. Choose “Stop GPUtw MCP” from the notification-area icon.";
+    web_stop_failed: or_unix("無法停止瀏覽器存取。請從通知區域圖示選「關閉 GPUtw MCP」。", "無法停止瀏覽器存取。請稍後再試，或結束 gputw-mcp --web 這個程序。"), or_unix("Could not stop web access. Choose “Stop GPUtw MCP” from the notification-area icon.", "Could not stop web access. Try again, or end the process gputw-mcp --web.");
     web_notice_temporary_title: "臨時網址已更換", "New temporary URL";
-    web_notice_temporary_body: "每次啟動的網址都不同，舊網址已失效。點選這則通知開啟管理視窗，複製新網址後到 AI 工具更新。", "The URL is different at every start, and the old one no longer works. Click to open the manager, copy the new URL and update it in your AI tool.";
+    web_notice_temporary_body: or_unix("每次啟動的網址都不同，舊網址已失效。點選這則通知開啟管理視窗，複製新網址後到 AI 工具更新。", "每次啟動的網址都不同，舊網址已失效。請執行 gputw-mcp-cli web url，把新網址更新到 AI 工具。"), or_unix("The URL is different at every start, and the old one no longer works. Click to open the manager, copy the new URL and update it in your AI tool.", "The URL is different at every start, and the old one no longer works. Run gputw-mcp-cli web url and update it in your AI tool.");
     web_notice_ended_title: "瀏覽器存取已停止", "Web access has stopped";
     web_ended_stopped: "瀏覽器存取已停止。", "Web access has stopped.";
     web_ended_failed: "瀏覽器存取無法繼續，原因請看記錄檔。", "Web access could not continue. See the log for the reason.";
@@ -291,7 +299,7 @@ Start now?";
     web_ended_port_in_use: "本機 port 已被其他程式使用，請改用另一個 port。使用固定網址時，Cloudflare 上的 Service 也要一起改。", "Another program uses the local port. Choose another one. With a fixed URL, change the service in Cloudflare too.";
     web_port_suggestion: "port {port} 已被其他程式使用。目前可用的是 {free}，請改用它再啟動，並更新使用這個網址的程式。", "Another program uses port {port}. Port {free} is free: choose it and start again, then update the programs that use this URL.";
     web_port_suggestion_fixed: "port {port} 已被其他程式使用。目前可用的是 {free}，請改用它，並把 Cloudflare 上的 Service 改成 http://127.0.0.1:{free} 再啟動。", "Another program uses port {port}. Port {free} is free: choose it, change the service in Cloudflare to http://127.0.0.1:{free}, then start again.";
-    web_ended_key: "找不到或無法讀取要使用的金鑰。請到「金鑰」分頁新增金鑰並設為預設，或在這裡選一支。環境變數 GPUTW_API_KEY 不能用於瀏覽器存取，請先匯入。", "The key to use is missing or cannot be read. Add one on the Keys tab and make it the default, or choose one here. The GPUTW_API_KEY variable cannot be used for web access; import it first.";
+    web_ended_key: or_unix("找不到或無法讀取要使用的金鑰。請到「金鑰」分頁新增金鑰並設為預設，或在這裡選一支。環境變數 GPUTW_API_KEY 不能用於瀏覽器存取，請先匯入。", "找不到或無法讀取要使用的金鑰。請用 gputw-mcp-cli key add <名稱> --default 新增，或用 gputw-mcp-cli web set --key <名稱> 選一支。環境變數 GPUTW_API_KEY 不能用於瀏覽器存取。"), or_unix("The key to use is missing or cannot be read. Add one on the Keys tab and make it the default, or choose one here. The GPUTW_API_KEY variable cannot be used for web access; import it first.", "The key to use is missing or cannot be read. Add one with gputw-mcp-cli key add <name> --default, or choose one with gputw-mcp-cli web set --key <name>. The GPUTW_API_KEY variable cannot be used for web access.");
     web_ended_no_cloudflared: "找不到 cloudflared，或檔案已被修改。請重新下載。", "cloudflared is missing or was changed. Download it again.";
     web_ended_no_token: "尚未設定 Tunnel token。", "No tunnel token is set.";
     web_ended_no_hostname: "尚未設定 hostname。", "No hostname is set.";
@@ -315,6 +323,7 @@ By downloading it you accept Cloudflare's license and terms of service.";
     cli_web_restart: "新設定會在下次啟動瀏覽器存取時生效。", "The new settings take effect the next time web access starts.";
     cli_web_url_hint: "執行 gputw-mcp-cli web url 顯示完整網址。", "Run gputw-mcp-cli web url to show the whole URL.";
     cli_web_no_url: "目前沒有網址。請先執行 gputw-mcp-cli web start。", "There is no URL yet. Run gputw-mcp-cli web start first.";
+    cli_web_not_renewed: "新的網址密碼已存好，但無法通知執行中的瀏覽器存取（{error}），舊網址仍可使用。請先執行 gputw-mcp-cli web stop，再重新啟動。", "The new URL secret is saved, but the running web access could not be told ({error}), so the old URL still works. Run gputw-mcp-cli web stop, then start it again.";
     cli_web_renewed: "網址密碼已更換，舊網址已失效。", "The URL secret was replaced. Earlier URLs no longer work.";
     cli_web_token_saved: "已儲存 Tunnel token。", "Saved the tunnel token.";
     cli_web_token_cleared: "已清除 Tunnel token。", "Removed the tunnel token.";
@@ -335,7 +344,7 @@ By downloading it you accept Cloudflare's license and terms of service.";
     notice_platform_recovered_body: "所有服務都已恢復正常運作。", "All services are operational again.";
     notice_platform_important_title: "GPUtw 重要公告 ({count})", "GPUtw important announcements ({count})";
     platform_list_separator: "、", ", ";
-    skill_link_refused: "{path} 是符號連結或 junction。Skill 安裝不會經由連結寫入。", "{path} is a symbolic link or junction. Skill installation never writes through links.";
+    skill_link_refused: or_unix("{path} 是符號連結或 junction。Skill 安裝不會經由連結寫入。", "{path} 是符號連結。Skill 安裝不會經由連結寫入。"), or_unix("{path} is a symbolic link or junction. Skill installation never writes through links.", "{path} is a symbolic link. Skill installation never writes through links.");
     skill_not_a_folder: "{path} 不是資料夾，無法在裡面放入 Skill 檔案。請移走或重新命名這個檔案後再試一次。", "{path} is not a folder, so Skill files cannot be placed in it. Move or rename that file, then try again.";
     skill_not_a_file: "{path} 是資料夾，不是檔案，所以 GPUtw MCP 不會更動它。請移走或重新命名這個資料夾後再試一次。", "{path} is a folder, not a file, so GPUtw MCP left it alone. Move or rename that folder, then try again.";
     skill_invalid_path: "{path} 不是有效的 Skill 檔案路徑，所以沒有讀取或寫入。", "{path} is not a valid Skill file path, so nothing was read or written there.";
@@ -353,7 +362,7 @@ By downloading it you accept Cloudflare's license and terms of service.";
     skill_state_newer: "比套件新", "Newer than package";
     skill_version_changes: "{version}（{count} 個檔案保留本地修改）", "{version} ({count} files keep local changes)";
     skill_version_change: "{version}（{count} 個檔案保留本地修改）", "{version} ({count} file keeps local changes)";
-    skill_bundle_unavailable: "無法讀取套件內的 Skill：{error}。請確認 skill 資料夾和 gputw-mcp.exe 在同一個資料夾。", "Could not read the packaged Skill: {error}. Make sure the skill folder is next to gputw-mcp.exe.";
+    skill_bundle_unavailable: or_unix("無法讀取套件內的 Skill：{error}。請確認 skill 資料夾和 gputw-mcp.exe 在同一個資料夾。", "無法讀取套件內的 Skill：{error}。請確認 skill 資料夾和 gputw-mcp 在同一個資料夾。"), or_unix("Could not read the packaged Skill: {error}. Make sure the skill folder is next to gputw-mcp.exe.", "Could not read the packaged Skill: {error}. Make sure the skill folder is next to gputw-mcp.");
     cli_skill_installed: "已把 Skill {version} 安裝到 {dir}（{agents}）。", "Installed Skill {version} in {dir} ({agents}).";
     cli_skill_already: "{dir} 已有 Skill 副本，檔案沒有變更（{agents}）。要更新請執行 gputw-mcp-cli skill update。", "{dir} already has a Skill copy; no files changed ({agents}). Run gputw-mcp-cli skill update to update it.";
     cli_skill_updated: "已把 {path} 更新到 Skill {version}。", "Updated {path} to Skill {version}.";
@@ -410,7 +419,7 @@ pub fn for_lang(lang: Lang) -> &'static Text {
     }
 }
 
-/// Strings for the current Windows display language.
+/// Strings for the user's display language.
 pub fn t() -> &'static Text {
     for_lang(lang::ui_lang())
 }

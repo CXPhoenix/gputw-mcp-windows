@@ -21,7 +21,17 @@ Never commit a private key, put one in GitHub Secrets, or type a passphrase as p
 
 ## Each release
 
-1. Check `cloudflared.json`. Cloudflare supports a version for one year. To raise it, take version, size and SHA-256 of `cloudflared-windows-amd64.exe` from `gh api repos/cloudflare/cloudflared/releases/latest`, compare the hash with the release notes, and try a temporary URL before the release.
+1. Check `cloudflared.json`. Cloudflare supports a version for one year. To raise it, take the version, and the size and SHA-256 (`digest`) of these files, from `gh api repos/cloudflare/cloudflared/releases/latest`:
+
+   | Name in `cloudflared.json` | File |
+   | --- | --- |
+   | `windows-x64` | `cloudflared-windows-amd64.exe` |
+   | `linux-x64` | `cloudflared-linux-amd64` |
+   | `linux-arm64` | `cloudflared-linux-arm64` |
+   | `macos-x64` | `cloudflared-darwin-amd64.tgz` |
+   | `macos-arm64` | `cloudflared-darwin-arm64.tgz` |
+
+   The two macOS files are archives. Download them, check them against their digest, and enter the size and SHA-256 of the `cloudflared` inside as `program`. Compare every hash with the release notes. For the macOS files, the notes list the hash of the program, not of the archive. Then try a temporary URL before the release.
 
 2. Merge the version change, check out that commit and build the package and the installer.
 
@@ -36,7 +46,21 @@ Never commit a private key, put one in GitHub Secrets, or type a passphrase as p
    .\sign-update.ps1 -PrivateKey "$HOME\gputw-mcp-keys\primary.pem"
    ```
 
-4. Create the GitHub release as a **draft**, upload the ZIP, the installer and both update files, and only then publish it. Launchers can look for a new release at any time and must find every file.
+4. Build the Linux and macOS packages from the same commit. The workflow also tests each package on its own system. Use the ID of the run that `gh run list` shows.
+
+   ```powershell
+   gh workflow run unix-packages.yml --ref main
+   gh run list --workflow unix-packages.yml --limit 1
+   gh run watch <run-id> --exit-status
+   gh run download <run-id> --dir dist/unix
+   Get-ChildItem dist/unix -Recurse -Filter *.tar.gz | Get-FileHash
+   ```
+
+   Check that the run used the commit of the release. These packages are not signed and have no in-app update.
+
+5. Create the GitHub release as a **draft**. Upload the ZIP, the installer, both update files and the four `.tar.gz` files, and put the SHA-256 of each `.tar.gz` in the release notes, because the documentation asks users to compare it. Only then publish the release. Launchers can look for a new release at any time and must find every file.
+
+   Publishing creates the tag, which starts the workflow once more. Its packages are not needed: keep the ones you uploaded, because the hashes would differ.
 
 ## When the primary key is lost or stolen
 

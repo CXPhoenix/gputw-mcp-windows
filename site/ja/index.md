@@ -15,6 +15,9 @@ hero:
     - theme: alt
       text: コマンドライン
       link: /ja/reference/cli
+    - theme: alt
+      text: Linux と macOS
+      link: /ja/guide/linux-macos
 infographic:
   heading: 全体のしくみ
   flow:
@@ -33,7 +36,7 @@ infographic:
       linkText: 通知領域
     - code: Keys
       title: 名前付き API キー
-      lead: キーは Windows の資格情報マネージャーに保存され、接続ごとに名前で 1 つを選べます。
+      lead: キーは Windows の資格情報マネージャー、または Linux や macOS のキーの保存先に保存され、接続ごとに名前で 1 つを選べます。
       points:
         - "<code>--stdio --key &lt;name&gt;</code> でキーを選択。指定しない場合は既定のキー"
         - 登録コマンドにはキーの名前だけが入り、キーそのものは決して入らない

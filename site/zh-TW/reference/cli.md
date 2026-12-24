@@ -5,7 +5,7 @@
 - `gputw-mcp.exe` 為用戶端提供 MCP 服務，也會開啟「GPUtw MCP 管理」。
 - `gputw-mcp-cli.exe` 是管理金鑰與 Skill 的主控台工具。
 
-請在程式資料夾中執行：使用安裝程式時是 `%LOCALAPPDATA%\Programs\GPUtw-MCP`，使用 ZIP 時是解壓縮後的 `GPUtw-MCP` 資料夾。
+請在程式資料夾中執行：使用安裝程式時是 `%LOCALAPPDATA%\Programs\GPUtw-MCP`，使用 ZIP 時是解壓縮後的 `GPUtw-MCP` 資料夾。[Linux 與 macOS](#linux-and-macos) 的指令相同，只有少數差異。
 
 ## gputw-mcp.exe {#gputw-mcp-exe}
 
@@ -104,3 +104,15 @@ gputw-mcp.exe --stdio [--key <name>] | --keys | --version | --check-updates
 | `web renew` | 更換網址裡的密碼，先前的網址立刻失效。 |
 
 設定步驟請參閱[瀏覽器 AI](../guide/web-access)。
+
+## Linux 與 macOS {#linux-and-macos}
+
+程式名稱是 `gputw-mcp` 與 `gputw-mcp-cli`，沒有 `.exe`。`gputw-mcp-cli` 是指向 `gputw-mcp` 的連結，所以也可以執行 `gputw-mcp key …`。差異如下：
+
+- 沒有「GPUtw MCP 管理」：`gputw-mcp` 必須加上參數，也不提供 `--keys`。
+- 不提供 `key import-env`。
+- `key command` 印出 POSIX shell 的指令，而不是 PowerShell 指令。
+- `key add`、`key rotate` 與 `web token` 需要終端機或 `--stdin`。在 Windows 上沒有主控台時，它們會開啟視窗。
+- `connections` 列出你的帳號的連線。
+
+安裝方式與其他說明請參閱 [Linux 與 macOS](../guide/linux-macos)。

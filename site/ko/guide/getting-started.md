@@ -2,6 +2,8 @@
 
 GPUtw MCP for Windows는 GPUtw 공식 MCP 서버용 포터블 런처입니다. MCP 클라이언트가 연결하면 Rust로 만든 런처가 서버를 시작하고, 알림 영역 아이콘 하나로 상태를 확인하고 서버를 종료하거나 업데이트를 확인할 수 있게 합니다. 패키지에는 공식 서버와 서버가 사용하는 Node.js 런타임이 들어 있으므로 따로 설치할 것이 없습니다.
 
+이 페이지는 Windows용입니다. 다른 시스템은 [Linux와 macOS](./linux-macos)를 참고하세요.
+
 ## 설치 {#install}
 
 1. GitHub의 최신 릴리스에서 `GPUtw-MCP-windows-x64-setup.exe`를 다운로드합니다. 이 사이트 상단의 **다운로드** 메뉴에서 연결됩니다.

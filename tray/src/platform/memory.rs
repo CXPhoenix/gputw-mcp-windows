@@ -86,7 +86,6 @@ impl Memory {
 mod tests {
     use super::*;
     use crate::data::TestDir;
-    use std::os::windows::fs::OpenOptionsExt;
 
     #[test]
     fn memory_round_trips_through_the_data_folder() {
@@ -101,8 +100,10 @@ mod tests {
         assert_eq!(Memory::load(&test.dir), Stored::Found(memory));
     }
 
+    #[cfg(windows)]
     #[test]
     fn a_file_another_program_holds_open_is_not_a_first_run() {
+        use std::os::windows::fs::OpenOptionsExt;
         let test = TestDir::create();
         let memory = Memory {
             seen: vec!["a1".into()],

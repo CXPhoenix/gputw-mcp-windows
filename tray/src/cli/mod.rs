@@ -1,4 +1,4 @@
-//! `gputw-mcp-cli.exe`: console commands for keys and connections.
+//! `gputw-mcp-cli`: console commands for keys and connections.
 
 pub mod keys;
 pub mod skill;
@@ -11,6 +11,7 @@ use crate::clock::{Clock, SystemClock};
 use crate::connections::{self, Connection};
 use crate::console;
 use crate::data::DataDir;
+#[cfg(windows)]
 use crate::gui::dialogs;
 use crate::keys::legacy::{LegacyEnv, UserEnvironment};
 use crate::keys::manager::{KeyError, KeyManager};
@@ -18,20 +19,26 @@ use crate::keys::name::KeyName;
 use crate::keys::probe::{GpuTwProber, Prober};
 use crate::keys::resolve;
 use crate::keys::secret::Secret;
-use crate::keys::vault::{self, CredentialVault, Vault};
+use crate::keys::vault::{self, SystemVault, Vault};
 use crate::mcp_config;
+use crate::package;
 use crate::skill::bundle::Bundle;
 use crate::text::{fill, t};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use std::env;
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
+#[cfg(windows)]
 use std::ptr::null_mut;
 
 pub const SCHEMA_VERSION: u64 = 1;
 const MAX_STDIN: u64 = 4_096;
+const CLI_PRODUCT: &str = package::by_system(
+    "GPUtw MCP CLI for Windows",
+    "GPUtw MCP CLI for macOS",
+    "GPUtw MCP CLI for Linux",
+);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -152,15 +159,15 @@ fn invalid_key_input() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, t().key_input_invalid)
 }
 
-/// `--stdin`, then a hidden console prompt, then a masked window when there is no console,
-/// so an AI assistant can run the command without seeing the key.
+/// `--stdin`, then a hidden console prompt, then on Windows a masked window when there is no
+/// console, so an AI assistant can run the command without seeing the key.
 pub struct ConsolePrompt;
 
 /// Reads what was typed or piped, or asks `window` when there is no console.
 fn hidden_input(
     question: &str,
     from_stdin: bool,
-    window: impl FnOnce() -> Option<Secret>,
+    window: impl FnOnce() -> io::Result<Option<Secret>>,
 ) -> io::Result<Option<Secret>> {
     if from_stdin {
         let mut input = String::new();
@@ -185,22 +192,31 @@ fn hidden_input(
             secret => secret?.map(Some).ok_or_else(invalid_key_input),
         };
     }
-    Ok(window())
+    window()
+}
+
+#[cfg(unix)]
+fn no_window() -> io::Result<Option<Secret>> {
+    Err(io::Error::other(t().cli_needs_terminal))
 }
 
 impl Prompt for ConsolePrompt {
     fn secret(&mut self, name: &KeyName, from_stdin: bool) -> io::Result<Option<Secret>> {
         let question = fill(t().cli_enter_secret, &[("name", name.as_str())]);
-        hidden_input(&question, from_stdin, || {
-            dialogs::prompt_secret(null_mut(), name)
-        })
+        #[cfg(windows)]
+        let window = || Ok(dialogs::prompt_secret(null_mut(), name));
+        #[cfg(unix)]
+        let window = no_window;
+        hidden_input(&question, from_stdin, window)
     }
 
     fn tunnel_token(&mut self, from_stdin: bool) -> io::Result<Option<Secret>> {
         let question = format!("{} ", t().web_token_prompt);
-        hidden_input(&question, from_stdin, || {
-            dialogs::prompt_tunnel_token(null_mut())
-        })
+        #[cfg(windows)]
+        let window = || Ok(dialogs::prompt_tunnel_token(null_mut()));
+        #[cfg(unix)]
+        let window = no_window;
+        hidden_input(&question, from_stdin, window)
     }
 
     fn confirm(&mut self, question: &str) -> Option<bool> {
@@ -230,7 +246,7 @@ pub struct Context<'a> {
     pub prompt: &'a mut dyn Prompt,
     pub connections: &'a dyn Fn() -> Vec<Connection>,
     pub client_env: &'a dyn Fn() -> Option<Secret>,
-    /// `gputw-mcp.exe` next to this CLI, for registration commands.
+    /// The launcher next to this CLI, for registration commands and web access.
     pub launcher: PathBuf,
     pub in_temp: bool,
     /// The packaged Skill. Tests supply a temporary bundle.
@@ -285,6 +301,16 @@ pub fn parse(args: &[String], value_flags: &[&str], switches: &[&str]) -> Result
     Ok(parsed)
 }
 
+/// The commands of this system.
+fn usage() -> String {
+    let all = t().cli_usage;
+    if cfg!(windows) {
+        return all.to_owned();
+    }
+    let works = |line: &&str| !line.contains("key import-env");
+    all.lines().filter(works).collect::<Vec<_>>().join("\n")
+}
+
 pub fn with_schema(value: Value) -> Value {
     let mut object = Map::new();
     object.insert("schemaVersion".to_owned(), json!(SCHEMA_VERSION));
@@ -313,7 +339,7 @@ pub fn run(
                 words.retain(|word| word != "--json");
                 dispatch(&words, cx)
             }
-            Err(_) => Err(Failure::usage(t().cli_usage)),
+            Err(_) => Err(Failure::usage(usage())),
         }
     };
     emit(result, json, out, err)
@@ -333,12 +359,9 @@ fn dispatch(words: &[String], cx: &mut Context) -> Result<Report, Failure> {
             if cfg!(feature = "update-test") {
                 build["updateTest"] = json!(true);
             }
-            Ok(Report::new(
-                build,
-                format!("GPUtw MCP CLI for Windows {version}"),
-            ))
+            Ok(Report::new(build, format!("{CLI_PRODUCT} {version}")))
         }
-        _ => Err(Failure::usage(t().cli_usage)),
+        _ => Err(Failure::usage(usage())),
     }
 }
 
@@ -375,8 +398,8 @@ fn emit(
 pub fn main(args: Vec<OsString>) -> u8 {
     let mut out = io::stdout().lock();
     let mut err = io::stderr().lock();
-    let services = CredentialVault::current()
-        .and_then(|vault| Ok((vault, CredentialVault::web()?, DataDir::user()?)));
+    let services =
+        SystemVault::current().and_then(|vault| Ok((vault, SystemVault::web()?, DataDir::user()?)));
     let (vault, web_vault, dir) = match services {
         Ok(services) => services,
         Err(error) => {
@@ -386,9 +409,7 @@ pub fn main(args: Vec<OsString>) -> u8 {
     };
     let mut prompt = ConsolePrompt;
     let list = || connections::list().unwrap_or_default();
-    let launcher = env::current_exe()
-        .map(|path| path.with_file_name("gputw-mcp.exe"))
-        .unwrap_or_default();
+    let launcher = package::beside_program(package::program("gputw-mcp")).unwrap_or_default();
     let mut cx = Context {
         vault: &vault,
         web_vault: &web_vault,

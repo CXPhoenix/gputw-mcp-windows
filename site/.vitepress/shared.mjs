@@ -15,6 +15,7 @@ export const SECTIONS = [
     title: { en: 'Guide', 'zh-TW': '使用指南', ja: 'ガイド', ko: '가이드' },
     pages: [
       { slug: 'guide/getting-started', title: { en: 'Quick start', 'zh-TW': '快速開始', ja: 'クイックスタート', ko: '빠른 시작' } },
+      { slug: 'guide/linux-macos', title: { en: 'Linux and macOS', 'zh-TW': 'Linux 與 macOS', ja: 'Linux と macOS', ko: 'Linux와 macOS' } },
       { slug: 'guide/api-keys', title: { en: 'API keys', 'zh-TW': 'API 金鑰', ja: 'API キー', ko: 'API 키' } },
       { slug: 'guide/skill', title: { en: 'GPUtw Skill', 'zh-TW': 'GPUtw Skill', ja: 'GPUtw Skill', ko: 'GPUtw Skill' } },
       { slug: 'guide/web-access', title: { en: 'Browser AI (MCP URL)', 'zh-TW': '瀏覽器 AI（MCP 網址）', ja: 'ブラウザー AI（MCP の URL）', ko: '브라우저 AI(MCP URL)' } },

@@ -2,6 +2,8 @@
 
 GPUtw MCP for Windows 是 GPUtw 官方 MCP 伺服器的可攜啟動器。MCP 用戶端連線時，Rust 啟動器會啟動伺服器，並提供一個通知區域圖示，讓你查看狀態、關閉伺服器及檢查更新。套件已內附官方伺服器與它使用的 Node.js 執行環境，不需要另外安裝任何東西。
 
+本頁說明 Windows 版。其他系統請參閱 [Linux 與 macOS](./linux-macos)。
+
 ## 安裝 {#install}
 
 1. 從 GitHub 最新發行版本下載 `GPUtw-MCP-windows-x64-setup.exe`。本站頂端的 **下載** 選單有連結。

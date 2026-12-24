@@ -1,6 +1,7 @@
 //! The signed update information. Parse it only after its signature has been checked.
 
 use crate::updates::Version;
+use crate::verified::Expected;
 use serde_json::Value;
 
 const SCHEMA: u64 = 1;
@@ -9,12 +10,7 @@ pub const INSTALLER_NAME: &str = "GPUtw-MCP-windows-x64-setup.exe";
 /// Far above any real installer, so a mistake in a release cannot fill the disk.
 const MAX_INSTALLER: u64 = 512 * 1_048_576;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Installer {
-    pub size: u64,
-    /// Lowercase hexadecimal SHA-256.
-    pub sha256: String,
-}
+pub type Installer = Expected;
 
 /// The version and its installer, or the field that is missing or not supported.
 pub fn parse(bytes: &[u8]) -> Result<(Version, Installer), &'static str> {

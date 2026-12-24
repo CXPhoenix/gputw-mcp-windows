@@ -2,6 +2,8 @@
 
 AI assistants that run in a browser, such as claude.ai and ChatGPT, cannot start a program on your computer. They need a URL. **Web access** puts the official GPUtw MCP server behind one.
 
+This page uses GPUtw MCP Manager on Windows. Linux and macOS offer the same functions [on the command line](./linux-macos#web-access).
+
 ::: warning Treat the URL like a password
 The URL contains a random secret. Anyone who has the whole URL can use the key behind it, including starting GPUs that cost money. Use a [named key](./api-keys) with as few permissions as possible, and stop web access when you do not need it.
 :::

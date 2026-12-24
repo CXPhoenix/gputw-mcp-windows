@@ -242,7 +242,6 @@ fn explained(kind: io::ErrorKind, template: &str, path: &Path) -> io::Error {
 mod tests {
     use super::*;
     use crate::skill::testing::TestProject;
-    use std::process::Command;
 
     #[test]
     fn files_are_written_read_hashed_and_removed() {
@@ -306,17 +305,22 @@ mod tests {
     }
 
     #[test]
-    fn junctions_are_never_followed() {
+    fn links_are_never_followed() {
         let project = TestProject::create();
         let outside = TestProject::create();
-        let status = Command::new("cmd")
-            .args(["/D", "/C", "mklink", "/J"])
-            .arg(project.file(".claude"))
-            .arg(&outside.path)
-            .output()
-            .unwrap()
-            .status;
-        assert!(status.success());
+        #[cfg(windows)]
+        {
+            let status = std::process::Command::new("cmd")
+                .args(["/D", "/C", "mklink", "/J"])
+                .arg(project.file(".claude"))
+                .arg(&outside.path)
+                .output()
+                .unwrap()
+                .status;
+            assert!(status.success());
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside.path, project.file(".claude")).unwrap();
         let root = ProjectRoot::open(&project.path).unwrap();
         let error = root
             .write(".claude/skills/gputw/SKILL.md", b"x")
@@ -324,7 +328,10 @@ mod tests {
         assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
         assert!(root.hash(".claude/skills/gputw/SKILL.md").is_err());
         assert_eq!(fs::read_dir(&outside.path).unwrap().count(), 0);
+        #[cfg(windows)]
         fs::remove_dir(project.file(".claude")).unwrap();
+        #[cfg(unix)]
+        fs::remove_file(project.file(".claude")).unwrap();
     }
 
     #[test]
@@ -352,7 +359,7 @@ mod tests {
             error.to_string(),
             shown(
                 text.skill_not_a_folder,
-                &root.path().join(r".claude\skills")
+                &root.path().join(".claude").join("skills")
             )
         );
         fs::create_dir_all(project.file(".agents/skills/gputw/SKILL.md")).unwrap();
@@ -362,7 +369,9 @@ mod tests {
             error.to_string(),
             shown(
                 text.skill_not_a_file,
-                &root.path().join(r".agents\skills\gputw\SKILL.md")
+                &[".agents", "skills", "gputw", "SKILL.md"]
+                    .iter()
+                    .fold(root.path().to_path_buf(), |path, part| path.join(part))
             )
         );
         let error = root.write("../x.md", b"x").unwrap_err();

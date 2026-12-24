@@ -2,6 +2,8 @@
 
 claude.ai나 ChatGPT처럼 브라우저에서 쓰는 AI는 내 컴퓨터의 프로그램을 시작할 수 없어서 URL이 필요합니다. **웹 액세스**는 GPUtw 공식 MCP 서버를 URL로 쓸 수 있게 합니다.
 
+이 페이지는 Windows의 GPUtw MCP Manager를 사용합니다. Linux와 macOS에서는 같은 기능을 [명령줄](./linux-macos#web-access)에서 쓸 수 있습니다.
+
 ::: warning URL을 비밀번호처럼 다루세요
 URL에는 무작위 비밀 문자열이 들어 있습니다. 전체 URL을 가진 사람은 요금이 발생하는 GPU 시작을 포함해 해당 키로 할 수 있는 모든 일을 할 수 있습니다. 권한을 최소한으로 줄인 [이름 있는 키](./api-keys)를 쓰고, 필요 없을 때는 중지하세요.
 :::
@@ -42,7 +44,7 @@ Cloudflare 계정과 Cloudflare에서 관리하는 도메인이 필요합니다.
 
 1. Cloudflare 대시보드에서 유형이 **Cloudflared**인 Tunnel을 만들고 토큰 또는 토큰이 들어 있는 설치 명령을 복사합니다. 그 명령을 실행할 필요는 없습니다.
 2. Tunnel에 `mcp.example.com` 같은 public hostname을 추가하고 Service를 `http://127.0.0.1:47820`으로 설정합니다. Manager에서 로컬 포트를 바꾸면 여기도 바꾸세요.
-3. Manager에서 **Fixed URL**을 선택하고 hostname을 입력한 다음 **Set…**을 클릭해 토큰을 붙여 넣습니다. 토큰은 Windows 자격 증명 관리자에 저장됩니다.
+3. Manager에서 **Fixed URL**을 선택하고 hostname을 입력한 다음 **Set…** 버튼을 클릭해 토큰을 붙여 넣습니다. 토큰은 Windows 자격 증명 관리자에 저장됩니다.
 4. **Start**를 클릭하고 URL이 작동한다는 상태가 되면 [AI 도구에 추가](#add-the-url)합니다.
 
 <figure class="doc-figure">
@@ -88,7 +90,7 @@ Cloudflare가 AI 서비스의 접속을 허용해야 합니다. 차단된다면 
 
 Manager 창을 닫아도 웹 액세스는 계속 실행됩니다. **Stop**, [알림 영역](./notification-area)의 **Stop GPUtw MCP**, Windows 로그아웃, 앱 업데이트로 끝납니다. 저절로 시작되지는 않습니다.
 
-다른 사람이 URL을 알게 되었을 수 있다면 **Renew URL secret…**을 클릭하세요. 이전 URL은 모두 즉시 작동을 멈춥니다.
+다른 사람이 URL을 알게 되었을 수 있다면 **Renew URL secret…** 버튼을 클릭하세요. 이전 URL은 모두 즉시 작동을 멈춥니다.
 
 ## 작동하지 않을 때 {#troubleshooting}
 

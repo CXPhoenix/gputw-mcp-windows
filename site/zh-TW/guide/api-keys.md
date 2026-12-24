@@ -48,14 +48,16 @@ codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio --key school
 
 `key add` 會要求輸入金鑰，且不在畫面上顯示。所有指令請參閱[命令列](../reference/cli)。
 
+Linux 與 macOS 只能以命令列管理金鑰，請參閱 [Linux 與 macOS](./linux-macos#add-a-key)。
+
 ## 連線使用哪一支金鑰 {#which-key-a-connection-uses}
 
-具名金鑰存放在目前 Windows 帳號的 Windows 認證管理員。每個連線依序採用下列第一個存在的金鑰：
+具名金鑰存放在目前 Windows 帳號的 Windows 認證管理員，或 [Linux、macOS 的金鑰儲存服務](./linux-macos#where-keys-and-data-are)。每個連線依序採用下列第一個存在的金鑰：
 
 1. `--key` 指定的金鑰。找不到該金鑰時，連線會拒絕啟動。
 2. MCP 用戶端為這個伺服器設定的 `GPUTW_API_KEY`。
 3. 預設金鑰。
-4. 使用者環境變數 `GPUTW_API_KEY`。
+4. 使用者環境變數 `GPUTW_API_KEY`（僅限 Windows）。
 
 以上都沒有時，連線只能查詢公開目錄。執行以下命令可查看目前會採用哪一個：
 
@@ -69,7 +71,7 @@ codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio --key school
 
 ## 到期日與狀態 {#expiry-dates-and-status}
 
-金鑰可以設定到期日，也就是 GPUtw 停止接受這支金鑰的日期。通知會在金鑰到期日前 14 天、3 天與當天提醒你。具名金鑰找不到或金鑰無效時，也會以通知告知。
+金鑰可以設定到期日，也就是 GPUtw 停止接受這支金鑰的日期。通知會在金鑰到期日前 14 天、3 天與當天提醒你。具名金鑰找不到或金鑰無效時，也會以通知告知。在 Linux 與 macOS 上，這些訊息改為留在 [MCP 用戶端的記錄檔](./linux-macos#messages)。
 
 | 狀態 | 意義 |
 | --- | --- |
@@ -84,7 +86,7 @@ codex mcp add gputw '--' (Join-Path $PWD 'gputw-mcp.exe') --stdio --key school
 
 ## 使用者環境變數 GPUTW_API_KEY {#the-gputw-api-key-user-variable}
 
-使用者環境變數 `GPUTW_API_KEY` 會把金鑰以明文存放在登錄檔，並傳給你啟動的每個程式。設定了這個變數時，管理視窗會提供匯入為具名金鑰的選項，接著詢問是否刪除這個變數。在命令列中請使用 `key import-env`。
+本節僅適用於 Windows。使用者環境變數 `GPUTW_API_KEY` 會把金鑰以明文存放在登錄檔，並傳給你啟動的每個程式。設定了這個變數時，管理視窗會提供匯入為具名金鑰的選項，接著詢問是否刪除這個變數。在命令列中請使用 `key import-env`。
 
 ## 移除金鑰 {#removing-a-key}
 

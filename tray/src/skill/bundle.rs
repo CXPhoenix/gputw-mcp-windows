@@ -1,10 +1,10 @@
 //! The Skill files inside this package, as pinned in `upstream.json`.
 
+use crate::package;
 use crate::sha256;
 use crate::skill::layout::is_safe_component;
 use serde_json::Value;
 use std::collections::BTreeSet;
-use std::env;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
@@ -80,7 +80,7 @@ impl Bundle {
 
     /// The `skill` folder next to the running executable.
     pub fn beside_exe() -> io::Result<Self> {
-        let bundle = Self::pinned(env::current_exe()?.with_file_name("skill"))?;
+        let bundle = Self::pinned(package::beside_program("skill")?)?;
         if !bundle.root.is_dir() {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
@@ -99,7 +99,10 @@ impl Bundle {
         let file = self
             .file(path)
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, path.to_owned()))?;
-        let bytes = fs::read(self.root.join(path.replace('/', "\\")))?;
+        let bytes = fs::read(
+            self.root
+                .join(path.replace('/', std::path::MAIN_SEPARATOR_STR)),
+        )?;
         if sha256::hex_digest(&bytes) != file.sha256 {
             return Err(io::Error::new(io::ErrorKind::InvalidData, path.to_owned()));
         }
@@ -209,7 +212,7 @@ mod tests {
     fn reading_checks_the_pinned_hash() {
         let test = TestBundle::create("1.3.0", &[("SKILL.md", "skill"), ("guides/a.md", "a")]);
         assert_eq!(test.bundle.read("guides/a.md").unwrap(), b"a");
-        fs::write(test.bundle.root.join(r"guides\a.md"), "tampered").unwrap();
+        fs::write(test.bundle.root.join("guides/a.md"), "tampered").unwrap();
         assert_eq!(
             test.bundle.read("guides/a.md").unwrap_err().kind(),
             io::ErrorKind::InvalidData

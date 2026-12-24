@@ -15,7 +15,7 @@ use crate::clock::SystemClock;
 use crate::data::DataDir;
 use crate::keys::manager::KeyManager;
 use crate::keys::probe::GpuTwProber;
-use crate::keys::vault::CredentialVault;
+use crate::keys::vault::SystemVault;
 use crate::win::wide;
 use std::io;
 use std::mem::size_of;
@@ -46,14 +46,14 @@ pub const APP_ICON: u16 = 101;
 
 /// The real Credential Manager and data folder for this test group.
 pub struct Services {
-    pub vault: CredentialVault,
+    pub vault: SystemVault,
     pub dir: DataDir,
 }
 
 impl Services {
     pub fn open() -> io::Result<Self> {
         Ok(Self {
-            vault: CredentialVault::current()?,
+            vault: SystemVault::current()?,
             dir: DataDir::user()?,
         })
     }
