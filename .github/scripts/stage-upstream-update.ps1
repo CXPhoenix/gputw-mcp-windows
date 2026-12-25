@@ -18,7 +18,11 @@ if ($repoTag -cnotmatch $stableTag -or $mcpVersion -cnotmatch $stableVersion) {
     throw 'upstream.json must pin a stable GPUtw Git tag and npm MCP version.'
 }
 
-$latestRelease = Invoke-RestMethod -Uri 'https://api.github.com/repos/GPUtw-ai/GPUtw-Skill/releases/latest' -UserAgent 'GPUtw-MCP-Windows-Upstream-Check' -TimeoutSec 30
+$githubAuth = @{}
+if ($env:GITHUB_TOKEN) {
+    $githubAuth = @{ Authentication = 'Bearer'; Token = ConvertTo-SecureString $env:GITHUB_TOKEN -AsPlainText -Force }
+}
+$latestRelease = Invoke-RestMethod @githubAuth -Uri 'https://api.github.com/repos/GPUtw-ai/GPUtw-Skill/releases/latest' -UserAgent 'GPUtw-MCP-Windows-Upstream-Check' -TimeoutSec 30
 $latestMcp = Invoke-RestMethod -Uri 'https://registry.npmjs.org/@gputw%2fmcp-server/latest' -TimeoutSec 30
 if ($latestMcp.name -cne '@gputw/mcp-server') {
     throw 'The npm registry returned an unexpected package name.'

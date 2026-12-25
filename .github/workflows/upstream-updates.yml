@@ -28,6 +28,9 @@ jobs:
       - name: Check and validate upstream pins
         id: stage
         shell: pwsh
+        env:
+          # Anonymous GitHub API requests share a rate limit with other runners.
+          GITHUB_TOKEN: ${{ github.token }}
         run: ./.github/scripts/stage-upstream-update.ps1 -BodyPath (Join-Path $env:RUNNER_TEMP 'upstream-pr.md')
       - name: Open or recover the update pull request
         if: steps.stage.outputs.changed == 'true'
