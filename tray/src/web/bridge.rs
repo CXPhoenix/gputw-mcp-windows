@@ -22,11 +22,13 @@ use std::time::{Duration, Instant};
 ///
 /// - `upload-to-vault` reads any file on this computer that the user can read.
 /// - `exec-in-instance` is a root shell in the user's containers.
-pub const TOOLS: [&str; 21] = [
+pub const TOOLS: [&str; 25] = [
     "list-gpus",
     "list-available-nodes",
     "list-templates",
     "get-deploy-options",
+    "list-overseas-gpus",
+    "get-overseas-quote",
     "list-instances",
     "get-instance-status",
     "get-instance-resources",
@@ -38,6 +40,8 @@ pub const TOOLS: [&str; 21] = [
     "delete-instance",
     "delete-stopped-instances",
     "restart-instance",
+    "restart-container",
+    "switch-instance-image",
     "set-instance-auto-stop",
     "rename-instance",
     "list-vault",
@@ -243,8 +247,9 @@ fn same(left: &str, right: &str) -> bool {
             == 0
 }
 
-/// The official server puts `instanceId` into the path of an API request as it is. With
-/// `../` and `?` in it, a harmless tool would reach any other part of the GPUtw API.
+/// The official server puts `instanceId` into the path of an API request. Before 1.4.1 it did
+/// so unchecked, and `../` and `?` let a harmless tool reach any other part of the GPUtw API.
+/// This check stays as a second barrier.
 fn has_safe_ids(arguments: Option<&Value>) -> bool {
     let Some(id) = arguments.and_then(|arguments| arguments.get("instanceId")) else {
         return true;

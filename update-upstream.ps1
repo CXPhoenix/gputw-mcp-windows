@@ -20,6 +20,11 @@ $manifestPath = Join-Path $PSScriptRoot 'upstream.json'
 $current = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json -AsHashtable
 $assetCache = Join-Path $PSScriptRoot '.npm-cache/portable-sources'
 $previewRoot = Join-Path $PSScriptRoot '.npm-cache/upstream-preview'
+# A token is optional. It avoids the low rate limit of anonymous GitHub API requests.
+$githubAuth = @{}
+if ($env:GITHUB_TOKEN) {
+    $githubAuth = @{ Authentication = 'Bearer'; Token = ConvertTo-SecureString $env:GITHUB_TOKEN -AsPlainText -Force }
+}
 
 function Read-OfficialRelease($Tag, $Version) {
     if ($Tag -cnotmatch '^v\d+\.\d+\.\d+$' -or $Version -cnotmatch '^\d+\.\d+\.\d+$') {
@@ -27,11 +32,11 @@ function Read-OfficialRelease($Tag, $Version) {
     }
 
     $github = 'https://api.github.com/repos/GPUtw-ai/GPUtw-Skill'
-    $release = Invoke-RestMethod -Uri "$github/releases/tags/$Tag" -UserAgent 'GPUtw-MCP-Windows-Packager' -TimeoutSec 30
+    $release = Invoke-RestMethod @githubAuth -Uri "$github/releases/tags/$Tag" -UserAgent 'GPUtw-MCP-Windows-Packager' -TimeoutSec 30
     if ($release.tag_name -cne $Tag -or $release.draft -or $release.prerelease) {
         throw "The official GPUtw repository does not identify $Tag as a stable release."
     }
-    $repoCommit = (Invoke-RestMethod -Uri "$github/commits/$Tag" -UserAgent 'GPUtw-MCP-Windows-Packager' -TimeoutSec 30).sha
+    $repoCommit = (Invoke-RestMethod @githubAuth -Uri "$github/commits/$Tag" -UserAgent 'GPUtw-MCP-Windows-Packager' -TimeoutSec 30).sha
     $npmUri = "https://registry.npmjs.org/@gputw%2fmcp-server/$Version"
     $npmRelease = Invoke-RestMethod -Uri $npmUri -TimeoutSec 30
     if ($npmRelease.name -cne '@gputw/mcp-server' -or $npmRelease.version -cne $Version) {
@@ -39,13 +44,13 @@ function Read-OfficialRelease($Tag, $Version) {
     }
     $gitHead = $npmRelease.gitHead
     $source = Get-OfficialMcpSourceBase $gitHead
-    $publishedCommit = (Invoke-RestMethod -Uri "$github/commits/$gitHead" -UserAgent 'GPUtw-MCP-Windows-Packager' -TimeoutSec 30).sha
+    $publishedCommit = (Invoke-RestMethod @githubAuth -Uri "$github/commits/$gitHead" -UserAgent 'GPUtw-MCP-Windows-Packager' -TimeoutSec 30).sha
     if ($publishedCommit -cne $gitHead) { throw "npm gitHead $gitHead is missing from the official GPUtw repository." }
 
     $stage = Join-Path $previewRoot "$Tag-$Version-$([guid]::NewGuid().ToString('N'))"
     $null = Get-OfficialAsset $stage "$source/LICENSE" 'GPUtw-LICENSE'
     $packageLock = Get-OfficialAsset $stage "$source/mcp/package-lock.json" 'GPUtw-source-package-lock.json'
-    $tree = Invoke-RestMethod -Uri "$github/git/trees/$($repoCommit)?recursive=1" -UserAgent 'GPUtw-MCP-Windows-Packager' -TimeoutSec 30
+    $tree = Invoke-RestMethod @githubAuth -Uri "$github/git/trees/$($repoCommit)?recursive=1" -UserAgent 'GPUtw-MCP-Windows-Packager' -TimeoutSec 30
     if ($tree.truncated) { throw "The GPUtw repository tree at $repoCommit is too large to list." }
     $skillFiles = foreach ($item in $tree.tree) {
         $top = $item.path.Split('/')[0]

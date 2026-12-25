@@ -578,7 +578,7 @@ class WebAccessTests(unittest.TestCase):
             refused = self.call(path, "a", "tools/call", name=name, arguments=arguments)
             self.assertIn("error", refused)
 
-        # The official server would put this into the path of an API request.
+        # Refused here, before the official server could put it into the path of an API request.
         escape = self.call(
             path, 1, "tools/call", name="get-instance-status", arguments={"instanceId": "../x?"}
         )
