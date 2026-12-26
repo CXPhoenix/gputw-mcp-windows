@@ -70,6 +70,46 @@ impl Protocol {
     }
 }
 
+/// What browser AI may do with `customImage`, which runs any program in the user's account.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CustomImages {
+    #[default]
+    Disabled,
+    /// Only for new instances.
+    CreateOnly,
+    /// Also in place of the image of an existing instance, which erases its `/workspace`.
+    CreateAndSwitch,
+}
+
+impl CustomImages {
+    pub const ALL: [CustomImages; 3] = [
+        CustomImages::Disabled,
+        CustomImages::CreateOnly,
+        CustomImages::CreateAndSwitch,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CustomImages::Disabled => "disabled",
+            CustomImages::CreateOnly => "create-only",
+            CustomImages::CreateAndSwitch => "create-and-switch",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|choice| choice.as_str() == text)
+    }
+
+    /// Whether `tool` may get a custom image. Never for a tool that nobody has checked.
+    pub fn allow(self, tool: &str) -> bool {
+        match tool {
+            "create-instance" => self != CustomImages::Disabled,
+            "switch-instance-image" => self == CustomImages::CreateAndSwitch,
+            _ => false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
     pub mode: Mode,
@@ -79,6 +119,7 @@ pub struct Settings {
     pub protocol: Protocol,
     /// The public hostname of the user's own tunnel.
     pub hostname: Option<String>,
+    pub custom_images: CustomImages,
 }
 
 impl Default for Settings {
@@ -89,6 +130,7 @@ impl Default for Settings {
             key: None,
             protocol: Protocol::default(),
             hostname: None,
+            custom_images: CustomImages::default(),
         }
     }
 }
@@ -122,6 +164,9 @@ impl Settings {
                 .and_then(Protocol::parse)
                 .unwrap_or_default(),
             hostname: text("hostname").and_then(parse_hostname),
+            custom_images: text("customImages")
+                .and_then(CustomImages::parse)
+                .unwrap_or_default(),
         })
     }
 
@@ -146,6 +191,7 @@ impl Settings {
             "key": self.key.as_ref().map(KeyName::as_str),
             "protocol": self.protocol.as_str(),
             "hostname": self.hostname,
+            "customImages": self.custom_images.as_str(),
         })
     }
 }
@@ -197,6 +243,7 @@ mod tests {
             key: KeyName::parse("school"),
             protocol: Protocol::Http2,
             hostname: Some("mcp.example.com".into()),
+            custom_images: CustomImages::CreateOnly,
         };
         settings.save(&test.dir).unwrap();
         assert_eq!(Settings::load(&test.dir).unwrap(), settings);
@@ -204,7 +251,8 @@ mod tests {
 
     #[test]
     fn invalid_fields_fall_back_but_never_to_another_key() {
-        let odd = json!({"mode": "x", "port": 80, "protocol": 3, "hostname": "a b"});
+        let odd = json!({"mode": "x", "port": 80, "protocol": 3, "hostname": "a b",
+            "customImages": true});
         assert_eq!(Settings::from_json(&odd), Some(Settings::default()));
         for key in [json!("Not A Key"), json!(5)] {
             assert_eq!(Settings::from_json(&json!({ "key": key })), None);
@@ -213,6 +261,21 @@ mod tests {
         std::fs::create_dir_all(test.dir.root()).unwrap();
         std::fs::write(test.dir.root().join(FILE), "{broken").unwrap();
         assert!(Settings::load(&test.dir).is_err());
+    }
+
+    #[test]
+    fn custom_images_stay_off_until_they_are_chosen() {
+        // What version 0.6.1 saved.
+        let old = json!({"mode": "local", "port": 47820, "key": null, "protocol": "auto",
+            "hostname": null});
+        let settings = Settings::from_json(&old).unwrap();
+        assert_eq!(settings.custom_images, CustomImages::Disabled);
+        let allowed = |choice: CustomImages| {
+            ["create-instance", "switch-instance-image", "new-tool"].map(|tool| choice.allow(tool))
+        };
+        assert_eq!(allowed(CustomImages::Disabled), [false, false, false]);
+        assert_eq!(allowed(CustomImages::CreateOnly), [true, false, false]);
+        assert_eq!(allowed(CustomImages::CreateAndSwitch), [true, true, false]);
     }
 
     #[test]

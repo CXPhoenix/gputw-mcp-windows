@@ -86,6 +86,22 @@ Cloudflare가 AI 서비스의 접속을 허용해야 합니다. 차단된다면 
 
 50초가 넘는 요청은 아직 실행 중이라고 알립니다. AI 서비스가 더 기다리지 않기 때문입니다. 작업은 GPUtw에서 계속되므로 AI에게 상태를 확인하게 하세요.
 
+### 사용자 지정 이미지 {#custom-images}
+
+`customImage`를 쓰면 AI가 내 GPUtw 계정에서 어떤 컨테이너 이미지든 어떤 명령으로든 실행할 수 있습니다. 웹 액세스는 **Custom images** 또는 `gputw-mcp-cli web set --custom-images`로 허용하지 않는 한 이를 거부합니다.
+
+| 선택 | 명령줄 | AI가 할 수 있는 일 |
+| --- | --- | --- |
+| **Not allowed**(기본값) | `disabled` | 사용자 지정 이미지를 쓸 수 없습니다. |
+| **Allowed for new instances only** | `create-only` | 사용자 지정 이미지로 인스턴스를 만들 수 있습니다. |
+| **Allowed for new instances and to replace the image of existing ones** | `create-and-switch` | 기존 인스턴스의 이미지도 바꿀 수 있습니다. `/vault` 밖의 내용은 모두 지워집니다. |
+
+선택은 저장되며 다음 시작부터 URL을 가진 모든 사람에게 적용됩니다. 더 이상 필요 없으면 **Not allowed**로 되돌리세요. 0.6.1까지는 사용자 지정 이미지로 인스턴스를 만드는 것이 항상 허용되었습니다. 업데이트한 뒤에는 여기에서 허용해야 합니다.
+
+비공개 레지스트리의 비밀번호(`registryAuth`)는 AI 서비스를 거치게 되므로 항상 거부합니다. 비공개 이미지는 이 컴퓨터의 AI 도구로 배포하세요. 그쪽은 이 설정의 영향을 받지 않습니다.
+
+이 설정은 `customImage`에만 적용됩니다. GPUtw 템플릿은 이미지 이름으로도 지정할 수 있으며, GPUtw가 여기에서 자체 템플릿만 받는지는 확인되지 않았습니다. 권한이 적은 키를 대신할 수는 없습니다.
+
 ## 중지하거나 유출된 URL 바꾸기 {#stop-or-replace}
 
 Manager 창을 닫아도 웹 액세스는 계속 실행됩니다. **Stop**, [알림 영역](./notification-area)의 **Stop GPUtw MCP**, Windows 로그아웃, 앱 업데이트로 끝납니다. 저절로 시작되지는 않습니다.

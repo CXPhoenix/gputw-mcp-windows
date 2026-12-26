@@ -84,6 +84,22 @@ Web access uses only named keys, never the `GPUTW_API_KEY` user variable. Withou
 
 An answer that takes longer than 50 seconds is reported as still running, because AI services stop waiting. The work continues at GPUtw; ask the AI to check its status.
 
+### Custom images {#custom-images}
+
+With `customImage`, an AI can run any container image, with any command, in your GPUtw account. Web access refuses it unless you allow it under **Custom images**, or with `gputw-mcp-cli web set --custom-images`:
+
+| Choice | Command line | The AI may |
+| --- | --- | --- |
+| **Not allowed** (default) | `disabled` | Not use custom images. |
+| **Allowed for new instances only** | `create-only` | Create instances from a custom image. |
+| **Allowed for new instances and to replace the image of existing ones** | `create-and-switch` | Also replace the image of an existing instance. That erases everything outside `/vault`. |
+
+The choice is saved and applies from the next start, to everyone who has the URL. Set it back to **Not allowed** when you no longer need it. Up to version 0.6.1, creating instances from a custom image was always allowed; after the update you must allow it here.
+
+Passwords for private registries (`registryAuth`) are always refused, because they would pass through the AI service. Deploy private images from an AI tool on your computer, which this setting does not affect.
+
+The setting covers `customImage` only. A GPUtw template can also be chosen by the name of its image, and whether GPUtw accepts only its own templates there has not been confirmed. It is no replacement for a key with few permissions.
+
 ## Stop, or replace a leaked URL {#stop-or-replace}
 
 Web access keeps running after the manager window closes. **Stop**, **Stop GPUtw MCP** in the [notification area](./notification-area), signing out of Windows and updating the app all end it. It does not start by itself.

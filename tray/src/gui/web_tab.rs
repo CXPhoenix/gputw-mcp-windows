@@ -11,7 +11,7 @@ use crate::lang::{self, ContentLang};
 use crate::launch;
 use crate::text::{fill, t};
 use crate::web::control::{self, Running};
-use crate::web::settings::{parse_hostname, parse_port, Mode, Protocol, Settings};
+use crate::web::settings::{parse_hostname, parse_port, CustomImages, Mode, Protocol, Settings};
 use crate::web::state::{self, service, status_text, Status};
 use crate::web::{cloudflared, host, secrets, Ended};
 use crate::win::message_box;
@@ -49,7 +49,9 @@ const GUIDE: i32 = 72;
 const STATUS: i32 = 73;
 const URL: i32 = 74;
 const WARNING: i32 = 75;
-pub(crate) const CONTROLS: [i32; 26] = [
+const IMAGES_LABEL: i32 = 76;
+const IMAGES: i32 = 77;
+pub(crate) const CONTROLS: [i32; 28] = [
     INTRO,
     MODE_LABEL,
     MODE,
@@ -66,6 +68,8 @@ pub(crate) const CONTROLS: [i32; 26] = [
     PROTOCOL,
     PORT_LABEL,
     PORT,
+    IMAGES_LABEL,
+    IMAGES,
     SAFETY,
     START,
     STOP,
@@ -162,6 +166,16 @@ impl WebTab {
         ui.combo(PROTOCOL, HIDDEN, &protocols, 0);
         ui.label(PORT_LABEL, text.web_port_label, HIDDEN);
         ui.edit(PORT, "", HIDDEN, ES_NUMBER as u32);
+        ui.label(IMAGES_LABEL, text.web_images_label, HIDDEN);
+        let images = CustomImages::ALL.map(|choice| {
+            match choice {
+                CustomImages::Disabled => text.web_images_disabled,
+                CustomImages::CreateOnly => text.web_images_create,
+                CustomImages::CreateAndSwitch => text.web_images_switch,
+            }
+            .to_owned()
+        });
+        ui.combo(IMAGES, HIDDEN, &images, 0);
         ui.label(SAFETY, text.web_safety, HIDDEN);
         let labels = [
             text.button_web_start,
@@ -236,6 +250,7 @@ impl WebTab {
             choice(&mut y, PROTOCOL_LABEL, PROTOCOL);
         }
         field(&mut y, PORT_LABEL, PORT, 90);
+        choice(&mut y, IMAGES_LABEL, IMAGES);
         ui.place(SAFETY, (16, y + 4, inner, 54));
         y += 66;
         y = ui.button_row(&BUTTONS, (16, y), WIDTH - 16, 92) + 12;
@@ -307,6 +322,15 @@ impl WebTab {
                 Protocol::ALL
                     .iter()
                     .position(|protocol| *protocol == settings.protocol),
+            ),
+        );
+        select(
+            ui,
+            IMAGES,
+            position(
+                CustomImages::ALL
+                    .iter()
+                    .position(|choice| *choice == settings.custom_images),
             ),
         );
         ui.set_text(HOSTNAME, settings.hostname.as_deref().unwrap_or_default());
@@ -404,7 +428,9 @@ impl WebTab {
         });
         ui.set_text(URL, &url.unwrap_or_default());
         let on = self.status.is_some() || self.running.is_some();
-        for id in [MODE, KEY, HOSTNAME, PROTOCOL, PORT, TOKEN_SET, START] {
+        for id in [
+            MODE, KEY, HOSTNAME, PROTOCOL, PORT, IMAGES, TOKEN_SET, START,
+        ] {
             ui.enable(id, !on);
         }
         ui.enable(
@@ -509,6 +535,10 @@ impl WebTab {
                 .and_then(|index| Protocol::ALL.get(index).copied())
                 .unwrap_or_default(),
             hostname,
+            custom_images: ui
+                .selected(IMAGES)
+                .and_then(|index| CustomImages::ALL.get(index).copied())
+                .unwrap_or_default(),
         })
     }
 

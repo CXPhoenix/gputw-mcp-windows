@@ -6,7 +6,7 @@ use crate::text::{fill, t};
 use crate::web::cloudflared::{self, Pin};
 use crate::web::control;
 use crate::web::secrets;
-use crate::web::settings::{parse_hostname, parse_port, Mode, Protocol, Settings};
+use crate::web::settings::{parse_hostname, parse_port, CustomImages, Mode, Protocol, Settings};
 use crate::web::state::{self, Phase, Status};
 use crate::web::Ended;
 use serde_json::{json, Value};
@@ -220,7 +220,14 @@ fn token(args: &[String], cx: &mut Context) -> Result<Report, Failure> {
 fn set(args: &[String], cx: &Context) -> Result<Report, Failure> {
     let parsed = parse(
         args,
-        &["--mode", "--key", "--hostname", "--protocol", "--port"],
+        &[
+            "--mode",
+            "--key",
+            "--hostname",
+            "--protocol",
+            "--port",
+            "--custom-images",
+        ],
         &["--default-key"],
     )?;
     no_positional(&parsed)?;
@@ -251,6 +258,12 @@ fn set(args: &[String], cx: &Context) -> Result<Report, Failure> {
         &mut settings.protocol,
     )?;
     read(&parsed, "--port", parse_port, &mut settings.port)?;
+    read(
+        &parsed,
+        "--custom-images",
+        CustomImages::parse,
+        &mut settings.custom_images,
+    )?;
     read(
         &parsed,
         "--hostname",
@@ -302,11 +315,13 @@ mod tests {
             "50000",
             "--key",
             "school",
+            "--custom-images",
+            "create-only",
         ]);
         assert_eq!(outcome.exit, Exit::Success, "{}", outcome.stderr);
         let expected = serde_json::json!({
             "mode": "fixed", "port": 50000, "key": "school", "protocol": "http2",
-            "hostname": "mcp.example.com",
+            "hostname": "mcp.example.com", "customImages": "create-only",
         });
         assert_eq!(outcome.json["settings"], expected);
         assert_eq!(harness.run(&["web", "status"]).json["settings"], expected);
@@ -318,6 +333,7 @@ mod tests {
             ("--protocol", "h2mux"),
             ("--port", "80"),
             ("--hostname", "localhost"),
+            ("--custom-images", "true"),
         ] {
             assert_eq!(
                 harness.run(&["web", "set", flag, value]).exit,

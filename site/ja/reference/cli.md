@@ -53,6 +53,7 @@ gputw-mcp-cli [--json] <command>
   web status|start|stop|url|renew|download
   web set [--mode temporary|fixed|local] [--key <name>|--default-key]
           [--hostname <hostname>] [--protocol auto|quic|http2] [--port <port>]
+           [--custom-images disabled|create-only|create-and-switch]
   web token [--stdin|--clear]
   --version
 ```
@@ -96,7 +97,7 @@ gputw-mcp-cli [--json] <command>
 | コマンド | 動作 |
 | --- | --- |
 | `web status` | Web アクセスが動作中かどうかと設定を表示します。URL の秘密の文字列は隠します。 |
-| `web set …` | 設定を変更します。`--mode` は `temporary`、`fixed`、`local`、`--protocol` は `auto`、`quic`、`http2` です。次回の起動から有効です。 |
+| `web set …` | 設定を変更します。`--mode` は `temporary`、`fixed`、`local`、`--protocol` は `auto`、`quic`、`http2`、`--custom-images` は `disabled`、`create-only`、`create-and-switch` です（[カスタムイメージ](../guide/web-access#custom-images)を参照）。次回の起動から有効です。 |
 | `web token [--stdin\|--clear]` | 自分の Cloudflare Tunnel のトークンを保存または削除します。トークンを引数にすることはできません。 |
 | `web download` | cloudflared をダウンロードします。実行すると、Cloudflare のライセンスと利用規約に同意したことになります。 |
 | `web start` / `web stop` | Web アクセスを起動して URL が使えるまで待つか、停止します。**`temporary` モードでは起動のたびに URL が変わります。** |
