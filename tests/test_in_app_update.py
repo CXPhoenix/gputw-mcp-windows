@@ -328,9 +328,9 @@ class InAppUpdateTests(unittest.TestCase):
         found = self.status()
         user.PostMessageW(self.dialog, WM_COMMAND, IDOK, 0)
         portable.wait_for(
-            lambda: "the installer is not the signed one" in self.status(), "the refusal"
+            lambda: "the file is not the expected one" in self.status(), "the refusal"
         )
-        self.assertNotIn("signed", found)
+        self.assertNotIn("not the expected one", found)
         self.assertEqual(self.leftovers(), [])
         self.assertFalse(self.setup_pids())
 
