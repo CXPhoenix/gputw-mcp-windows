@@ -5,6 +5,7 @@
 //! server, so every request gets a new ID on its way through.
 
 use super::server::{Head, Response, Service};
+use super::settings::CustomImages;
 use crate::keys::secret::Secret;
 use crate::package::CLIENT;
 use crate::text::t;
@@ -230,6 +231,7 @@ pub struct Mcp {
     bridge: std::sync::Arc<Bridge>,
     /// `/mcp/<secret>`.
     path: RwLock<Secret>,
+    custom_images: CustomImages,
     /// Answers a request that only this process can have sent, to see whether the public
     /// address leads here.
     probe: String,
@@ -262,6 +264,59 @@ fn has_safe_ids(arguments: Option<&Value>) -> bool {
     })
 }
 
+/// The answer to a call that may not go on, in words for the assistant.
+fn refusal(id: &Value, text: &str) -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "result": { "content": [{ "type": "text", "text": text }], "isError": true },
+    })
+}
+
+/// Why `tool` may not get these arguments: what to log and what to answer. Looks at whether
+/// a field is there, not at its value, so an odd value does not slip through.
+fn refused_image(
+    choice: CustomImages,
+    tool: &str,
+    arguments: Option<&Value>,
+) -> Option<(&'static str, &'static str)> {
+    let image = arguments?.get("customImage")?;
+    if !choice.allow(tool) {
+        Some(("customImage", t().web_custom_image_refused))
+    } else if image.get("registryAuth").is_some() {
+        Some(("registryAuth", t().web_registry_auth_refused))
+    } else {
+        None
+    }
+}
+
+/// Takes what `refused_image` would refuse out of the description of a tool, so that the
+/// assistant does not try it. The refusal is what protects.
+fn hide_refused(choice: CustomImages, tool: &mut Value) {
+    let allowed = tool["name"].as_str().is_some_and(|name| choice.allow(name));
+    let Some(fields) = tool
+        .pointer_mut("/inputSchema/properties")
+        .and_then(Value::as_object_mut)
+    else {
+        return;
+    };
+    let Some(image) = fields.get_mut("customImage") else {
+        return;
+    };
+    let note = if allowed {
+        if let Some(fields) = image.get_mut("properties").and_then(Value::as_object_mut) {
+            fields.remove("registryAuth");
+        }
+        " Over this URL, customImage works with public images only: registryAuth is refused."
+    } else {
+        fields.remove("customImage");
+        " Over this URL, customImage is turned off: use templateId or template."
+    };
+    if let Some(Value::String(description)) = tool.get_mut("description") {
+        description.push_str(note);
+    }
+}
+
 fn path_for(secret: &Secret) -> Secret {
     Secret::new(format!("/mcp/{}", secret.expose())).expect("a path")
 }
@@ -284,12 +339,14 @@ impl Mcp {
     pub fn new(
         bridge: std::sync::Arc<Bridge>,
         secret: &Secret,
+        custom_images: CustomImages,
         probe: String,
         journal: Box<Journal>,
     ) -> Self {
         Self {
             bridge,
             path: RwLock::new(path_for(secret)),
+            custom_images,
             probe,
             limit: ANSWER_LIMIT,
             journal,
@@ -405,6 +462,11 @@ impl Mcp {
                     (self.journal)(&format!("tools/call {tool} refused: instanceId"));
                     return error(id, INVALID_PARAMS, "Invalid instanceId");
                 }
+                let refused = refused_image(self.custom_images, tool, params.get("arguments"));
+                if let Some((field, text)) = refused {
+                    (self.journal)(&format!("tools/call {tool} refused: {field}"));
+                    return refusal(&id, text);
+                }
                 (self.journal)(&format!("tools/call {tool}"));
             }
             _ => return error(id, METHOD_NOT_FOUND, "Method not found"),
@@ -413,13 +475,9 @@ impl Mcp {
         let mut answer = match self.bridge.call(method, Value::Object(params), left) {
             Ok(answer) => answer,
             // The assistant reads this. An error of the protocol would make it try again.
-            Err(CallError::TimedOut) if method == "tools/call" => json!({
-                "jsonrpc": "2.0",
-                "result": {
-                    "content": [{ "type": "text", "text": t().web_still_running }],
-                    "isError": true,
-                },
-            }),
+            Err(CallError::TimedOut) if method == "tools/call" => {
+                refusal(&id, t().web_still_running)
+            }
             Err(CallError::TimedOut) => return error(id, INTERNAL_ERROR, "Timed out"),
             Err(CallError::Busy) => {
                 return error(
@@ -435,6 +493,9 @@ impl Mcp {
         if method == "tools/list" {
             if let Some(Value::Array(tools)) = answer.pointer_mut("/result/tools") {
                 tools.retain(|tool| TOOLS.iter().any(|allowed| tool["name"] == *allowed));
+                for tool in tools {
+                    hide_refused(self.custom_images, tool);
+                }
             }
         }
         answer["id"] = id;
@@ -509,6 +570,13 @@ mod tests {
 
     /// A server that answers every request with `reply`, which may leave it unanswered.
     fn mcp(reply: impl Fn(&Value) -> Option<Value> + Send + 'static) -> Mcp {
+        mcp_with(CustomImages::default(), reply)
+    }
+
+    fn mcp_with(
+        custom_images: CustomImages,
+        reply: impl Fn(&Value) -> Option<Value> + Send + 'static,
+    ) -> Mcp {
         let (server_input, input) = pipe().unwrap();
         let (output, mut server_output) = pipe().unwrap();
         thread::spawn(move || {
@@ -527,7 +595,13 @@ mod tests {
         let pump = Arc::clone(&bridge);
         thread::spawn(move || pump.pump(BufReader::new(output)));
         let secret = Secret::new(SECRET.into()).unwrap();
-        let mut mcp = Mcp::new(bridge, &secret, "nonce".into(), Box::new(|_| {}));
+        let mut mcp = Mcp::new(
+            bridge,
+            &secret,
+            custom_images,
+            "nonce".into(),
+            Box::new(|_| {}),
+        );
         mcp.limit = Duration::from_secs(5);
         mcp
     }
@@ -737,6 +811,88 @@ mod tests {
                 None
             );
         }
+    }
+
+    #[test]
+    fn custom_images_need_the_users_choice() {
+        let plain = json!({"dockerImage": "a/b:1", "args": ["sh"]});
+        let private = json!({"dockerImage": "a/b:1", "registryAuth": {"username": "u"}});
+        for (choice, create, switch) in [
+            (CustomImages::Disabled, false, false),
+            (CustomImages::CreateOnly, true, false),
+            (CustomImages::CreateAndSwitch, true, true),
+        ] {
+            let mcp = mcp_with(choice, |request| {
+                Some(json!({ "result": { "seen": request } }))
+            });
+            // `None` when the official server never saw the call.
+            let call = |tool: &str, arguments: Value| {
+                let call = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                    "params": {"name": tool, "arguments": arguments}});
+                let (_, answer) = post(&mcp, &[], &call);
+                assert_eq!(post(&mcp, &[], &json!([call])).1[0]["id"], 1);
+                assert_eq!(answer["id"], 1);
+                let seen = answer.pointer("/result/seen/params/arguments").cloned();
+                let text = answer["result"]["content"][0]["text"].clone();
+                assert_eq!(answer["result"]["isError"] == true, seen.is_none());
+                seen.ok_or(text)
+            };
+            let off = Err(json!(t().web_custom_image_refused));
+            for (tool, allowed) in [
+                ("create-instance", create),
+                ("switch-instance-image", switch),
+                ("restart-instance", false),
+            ] {
+                for image in [&plain, &private, &json!({}), &json!(null), &json!("a/b:1")] {
+                    let arguments = json!({ "customImage": image });
+                    let expected = if !allowed {
+                        off.clone()
+                    } else if image.get("registryAuth").is_some() {
+                        Err(json!(t().web_registry_auth_refused))
+                    } else {
+                        Ok(arguments.clone())
+                    };
+                    assert_eq!(call(tool, arguments), expected, "{choice:?} {tool} {image}");
+                }
+                let template = json!({"templateId": "pytorch"});
+                assert_eq!(call(tool, template.clone()), Ok(template), "{tool}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_tool_list_leaves_out_what_would_be_refused() {
+        let listed = |choice: CustomImages| {
+            let mcp = mcp_with(choice, |_| {
+                let schema = json!({"type": "object", "properties": {
+                    "templateId": {"type": "string"},
+                    "customImage": {"type": "object", "properties": {
+                        "dockerImage": {"type": "string"}, "registryAuth": {"type": "object"},
+                    }},
+                }});
+                Some(json!({"result": {"tools": [
+                    {"name": "create-instance", "description": "A.", "inputSchema": schema},
+                    {"name": "switch-instance-image", "description": "B.", "inputSchema": schema},
+                    {"name": "list-gpus", "description": "C."},
+                ]}}))
+            });
+            let list = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
+            let tools = post(&mcp, &[], &list).1["result"]["tools"].take();
+            assert_eq!(tools[2], json!({"name": "list-gpus", "description": "C."}));
+            [0, 1].map(|index| {
+                let tool = &tools[index];
+                let fields = &tool["inputSchema"]["properties"];
+                assert!(fields["templateId"].is_object());
+                assert!(!tool.to_string().contains(r#""registryAuth":"#));
+                let offered = fields.get("customImage").is_some();
+                let said = tool["description"].as_str().unwrap().contains("turned off");
+                assert_ne!(offered, said, "{tool}");
+                offered
+            })
+        };
+        assert_eq!(listed(CustomImages::Disabled), [false, false]);
+        assert_eq!(listed(CustomImages::CreateOnly), [true, false]);
+        assert_eq!(listed(CustomImages::CreateAndSwitch), [true, true]);
     }
 
     #[test]

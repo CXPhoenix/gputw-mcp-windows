@@ -609,6 +609,50 @@ class WebAccessTests(unittest.TestCase):
         with self.assertRaises(OSError):
             self.request("GET", "/")
 
+    def test_custom_images_follow_the_setting(self):
+        # Every call here is refused before it could reach the GPUtw API.
+        image = {"dockerImage": "example/image:1"}
+        private = {**image, "registryAuth": {"username": "u", "password": "p-itest"}}
+        instance = {"instanceId": "00000000-0000-4000-8000-000000000000"}
+
+        def refused(path, tool, custom_image):
+            arguments = {**instance, "customImage": custom_image}
+            result = self.call(path, 1, "tools/call", name=tool, arguments=arguments)["result"]
+            self.assertTrue(result["isError"], result)
+            return result["content"][0]["text"]
+
+        def offered(path):
+            tools = self.call(path, 1, "tools/list")["result"]["tools"]
+            for tool in tools:
+                self.assertNotIn('"registryAuth":', json.dumps(tool))
+                # The schemas refer to parts of themselves. Those parts must still be there.
+                for reference in re.findall(r'"\$ref": "#/([^"]+)"', json.dumps(tool)):
+                    part = tool["inputSchema"]
+                    for step in reference.split("/"):
+                        self.assertIn(step, part, reference)
+                        part = part[step]
+            return {tool["name"] for tool in tools if "customImage" in tool["inputSchema"].get("properties", {})}
+
+        both = {"create-instance", "switch-instance-image"}
+        for choice, allowed in (
+            ("disabled", set()), ("create-only", {"create-instance"}), ("create-and-switch", both),
+        ):
+            # Off without having been chosen.
+            if choice != "disabled":
+                self.web("set", "--custom-images", choice)
+            self.assertEqual(self.web("status")["settings"]["customImages"], choice)
+            self.web("start")
+            path = "/mcp/" + self.web("url")["url"].split("/mcp/")[1]
+            self.assertEqual(offered(path), allowed)
+            for tool in both:
+                self.assertIn("registryAuth" if tool in allowed else "customImage", refused(path, tool, private))
+                if tool not in allowed:
+                    self.assertIn("customImage", refused(path, tool, image))
+            self.web("stop")
+        log = (self.data / "web-access.log").read_text(encoding="utf-8")
+        self.assertIn("tools/call create-instance refused: registryAuth", log)
+        self.assertNotIn("p-itest", log)
+
     def test_only_this_computer_can_connect(self):
         self.web("start")
         addresses = {

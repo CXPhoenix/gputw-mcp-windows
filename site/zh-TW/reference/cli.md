@@ -53,6 +53,7 @@ gputw-mcp.exe --stdio [--key <name>] | --keys | --version | --check-updates
   web status|start|stop|url|renew|download
   web set [--mode temporary|fixed|local] [--key <name>|--default-key]
           [--hostname <hostname>] [--protocol auto|quic|http2] [--port <port>]
+           [--custom-images disabled|create-only|create-and-switch]
   web token [--stdin|--clear]
   --version
 ```
@@ -96,7 +97,7 @@ gputw-mcp.exe --stdio [--key <name>] | --keys | --version | --check-updates
 | 指令 | 作用 |
 | --- | --- |
 | `web status` | 顯示瀏覽器存取是否啟動，以及目前設定。網址裡的密碼會隱藏。 |
-| `web set …` | 變更設定。`--mode` 可用 `temporary`、`fixed`、`local`；`--protocol` 可用 `auto`、`quic`、`http2`。下次啟動時生效。 |
+| `web set …` | 變更設定。`--mode` 可用 `temporary`、`fixed`、`local`；`--protocol` 可用 `auto`、`quic`、`http2`；`--custom-images` 可用 `disabled`、`create-only`、`create-and-switch`（見[自訂映像](../guide/web-access#custom-images)）。下次啟動時生效。 |
 | `web token [--stdin\|--clear]` | 儲存或清除你自己的 Cloudflare Tunnel token。token 不能放在參數中。 |
 | `web download` | 下載 cloudflared。執行即表示你接受 Cloudflare 的授權與服務條款。 |
 | `web start` / `web stop` | 啟動瀏覽器存取並等到網址可用，或停止它。**`temporary` 模式每次啟動都會換新網址。** |

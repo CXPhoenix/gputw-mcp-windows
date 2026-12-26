@@ -53,6 +53,7 @@ gputw-mcp-cli [--json] <command>
   web status|start|stop|url|renew|download
   web set [--mode temporary|fixed|local] [--key <name>|--default-key]
           [--hostname <hostname>] [--protocol auto|quic|http2] [--port <port>]
+           [--custom-images disabled|create-only|create-and-switch]
   web token [--stdin|--clear]
   --version
 ```
@@ -96,7 +97,7 @@ gputw-mcp-cli [--json] <command>
 | 명령 | 동작 |
 | --- | --- |
 | `web status` | 웹 액세스가 켜져 있는지와 설정을 표시합니다. URL의 비밀 문자열은 숨깁니다. |
-| `web set …` | 설정을 바꿉니다. `--mode`는 `temporary`, `fixed`, `local`, `--protocol`은 `auto`, `quic`, `http2`입니다. 다음 시작부터 적용됩니다. |
+| `web set …` | 설정을 바꿉니다. `--mode`는 `temporary`, `fixed`, `local`, `--protocol`은 `auto`, `quic`, `http2`, `--custom-images`는 `disabled`, `create-only`, `create-and-switch`입니다([사용자 지정 이미지](../guide/web-access#custom-images) 참고). 다음 시작부터 적용됩니다. |
 | `web token [--stdin\|--clear]` | 내 Cloudflare Tunnel의 토큰을 저장하거나 제거합니다. 토큰은 인수로 넣을 수 없습니다. |
 | `web download` | cloudflared를 다운로드합니다. 실행하면 Cloudflare의 라이선스와 서비스 약관에 동의하는 것입니다. |
 | `web start` / `web stop` | 웹 액세스를 시작하고 URL이 작동할 때까지 기다리거나, 중지합니다. **`temporary` 모드에서는 시작할 때마다 URL이 바뀝니다.** |

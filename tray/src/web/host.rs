@@ -280,6 +280,7 @@ fn prepare(suffix: &str, log: &Arc<Log>) -> Result<Ended, Ended> {
     let mcp = Arc::new(Mcp::new(
         Arc::clone(&bridge),
         &secret,
+        settings.custom_images,
         probe.clone(),
         Box::new(move |line| journal.note(line)),
     ));

@@ -53,6 +53,7 @@ gputw-mcp-cli [--json] <command>
   web status|start|stop|url|renew|download
   web set [--mode temporary|fixed|local] [--key <name>|--default-key]
           [--hostname <hostname>] [--protocol auto|quic|http2] [--port <port>]
+           [--custom-images disabled|create-only|create-and-switch]
   web token [--stdin|--clear]
   --version
 ```
@@ -96,7 +97,7 @@ Key names use lowercase letters, digits, underscores and hyphens, start with a l
 | Command | What it does |
 | --- | --- |
 | `web status` | Shows whether web access is on, and its settings. The secret of the URL is hidden. |
-| `web set …` | Changes the settings. `--mode` is `temporary`, `fixed` or `local`; `--protocol` is `auto`, `quic` or `http2`. They apply from the next start. |
+| `web set …` | Changes the settings. `--mode` is `temporary`, `fixed` or `local`; `--protocol` is `auto`, `quic` or `http2`; `--custom-images` is `disabled`, `create-only` or `create-and-switch` ([Custom images](../guide/web-access#custom-images)). They apply from the next start. |
 | `web token [--stdin\|--clear]` | Saves the token of your own Cloudflare tunnel, or removes it. The token is never an argument. |
 | `web download` | Downloads cloudflared. By doing so you accept Cloudflare's license and terms of service. |
 | `web start` / `web stop` | Starts web access and waits until the URL works, or stops it. **In the mode `temporary`, every start has a new URL.** |
